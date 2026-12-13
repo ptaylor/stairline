@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# StairLíne launcher. Runs the local FastAPI server and opens the page.
+#
+#   stairline                 # 127.0.0.1:47832, opens the browser
+#   stairline --demo          # demo data and fake LLM; no key, no network
+#   stairline --reload        # extra arguments pass through to uvicorn
+#   STAIRLINE_PORT=47833 stairline
+#   STAIRLINE_HOST=127.0.0.1 stairline
+#   STAIRLINE_NO_BROWSER=1 stairline
+#
+# Written with Claude Code (deepseek-flash, effort: high).
+
+set -euo pipefail
+
+# Follow symlinks, so ~/bin/stairline finds the checkout it was installed from.
+source_path=${BASH_SOURCE[0]}
+while [ -L "$source_path" ]; do
+  source_dir=$(cd -P "$(dirname "$source_path")" >/dev/null 2>&1 && pwd)
+  source_path=$(readlink "$source_path")
+  case $source_path in
+    /*) ;;
+    *) source_path=$source_dir/$source_path ;;
+  esac
+done
+repo=$(cd -P "$(dirname "$source_path")" >/dev/null 2>&1 && pwd)
+
+host=${STAIRLINE_HOST:-127.0.0.1}
+port=${STAIRLINE_PORT:-47832}
+
+python=${STAIRLINE_PYTHON:-}
+if [ -z "$python" ]; then
+  if [ -x "$repo/.venv/bin/python" ]; then
+    python=$repo/.venv/bin/python
+  else
+    python=$(command -v python3 || true)
+  fi
+fi
+if [ -z "$python" ]; then
+  echo "stairline: Python 3 was not found. Install it, or set STAIRLINE_PYTHON." >&2
+  exit 1
+fi
+if ! "$python" -c "import fastapi, uvicorn, httpx, pydantic" >/dev/null 2>&1; then
+  echo "stairline: the dependencies are not installed for $python." >&2
+  echo "  cd $repo && ./install.sh" >&2
+  exit 1
+fi
+
+# A local .env is a convenience; an already-exported key always wins.
+if [ -z "${OPENROUTER_API_KEY:-}" ] && [ -f "$repo/.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$repo/.env"
+  set +a
+fi
+if [ -z "${OPENROUTER_API_KEY:-}" ]; then
+  echo "stairline: OPENROUTER_API_KEY is not set; the app starts, but creation needs it." >&2
+  echo "  export OPENROUTER_API_KEY=...   (or put it in $repo/.env)" >&2
+fi
+
+config_dir=${STAIRLINE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/stairline}
+if [ ! -f "$config_dir/settings.json" ]; then
+  echo "stairline: no settings at $config_dir/settings.json." >&2
+  echo "  Run $repo/install.sh, or use the Settings screen after it starts." >&2
+fi
+
+# A second server cannot share the port, and on macOS the old one keeps the
+# loopback address, so the browser would silently talk to stale code.
+if [ "$port" != "0" ] && command -v lsof >/dev/null 2>&1; then
+  holder=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | head -1 || true)
+  if [ -n "$holder" ]; then
+    echo "stairline: port $port is already in use by pid $holder:" >&2
+    lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | sed -n '1,2p' >&2
+    echo "  Stop it first: kill $holder" >&2
+    echo "  Or use another port: STAIRLINE_PORT=$((port + 1)) stairline" >&2
+    exit 1
+  fi
+fi
+
+args=()
+demo=0
+skip_browser=${STAIRLINE_NO_BROWSER:-}
+for arg in "$@"; do
+  case $arg in
+    --demo) demo=1 ;;
+    --help|--version) skip_browser=1; args+=("$arg") ;;
+    *) args+=("$arg") ;;
+  esac
+done
+if [ "$demo" = "1" ]; then
+  export STAIRLINE_DEMO=1
+fi
+
+open_when_ready() {
+  tries=0
+  while [ "$tries" -lt 120 ]; do
+    if "$python" -c 'import socket, sys
+s = socket.socket()
+s.settimeout(0.5)
+sys.exit(0 if s.connect_ex((sys.argv[1], int(sys.argv[2]))) == 0 else 1)' \
+        "$probe_host" "$port" >/dev/null 2>&1; then
+      "$opener" "$url" >/dev/null 2>&1
+      return
+    fi
+    tries=$((tries + 1))
+    sleep 0.25
+  done
+}
+
+if [ -z "$skip_browser" ] && [ "$port" != "0" ]; then
+  opener=${STAIRLINE_BROWSER:-}
+  if [ -z "$opener" ]; then
+    if command -v open >/dev/null 2>&1; then
+      opener=open
+    elif command -v xdg-open >/dev/null 2>&1; then
+      opener=xdg-open
+    fi
+  fi
+  case $host in
+    0.0.0.0|::|"[::]") probe_host=127.0.0.1 ;;
+    *) probe_host=$host ;;
+  esac
+  url=${STAIRLINE_OPEN_URL:-http://$probe_host:$port/}
+  if [ -n "$opener" ]; then
+    open_when_ready &
+  fi
+fi
+
+cd "$repo"
+if [ ${#args[@]} -gt 0 ]; then
+  exec "$python" -m uvicorn server:app --host "$host" --port "$port" "${args[@]}"
+fi
+exec "$python" -m uvicorn server:app --host "$host" --port "$port"

@@ -1,0 +1,135 @@
+"""Configuration paths and settings for StairLíne.
+
+State lives under ``XDG_STATE_HOME/stairline`` (default
+``~/.local/state/stairline``); settings live under
+``XDG_CONFIG_HOME/stairline`` (default ``~/.config/stairline``). The OpenRouter
+key is never one of these files: it is read only from ``OPENROUTER_API_KEY``.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import tempfile
+from pathlib import Path
+
+from models import Settings
+
+log = logging.getLogger("stairline.config")
+
+APP_NAME = "stairline"
+
+
+def _xdg(env_name: str, fallback: str) -> Path:
+    value = os.environ.get(env_name, "").strip()
+    return Path(value).expanduser() if value else Path(fallback).expanduser()
+
+
+def config_dir() -> Path:
+    override = os.environ.get("STAIRLINE_CONFIG_DIR", "").strip()
+    if override:
+        return Path(override).expanduser()
+    return _xdg("XDG_CONFIG_HOME", "~/.config") / APP_NAME
+
+
+def state_dir() -> Path:
+    override = os.environ.get("STAIRLINE_STATE_DIR", "").strip()
+    if override:
+        return Path(override).expanduser()
+    return _xdg("XDG_STATE_HOME", "~/.local/state") / APP_NAME
+
+
+def settings_path() -> Path:
+    return config_dir() / "settings.json"
+
+
+def timelines_dir() -> Path:
+    return state_dir() / "timelines"
+
+
+def ensure_dirs() -> None:
+    config_dir().mkdir(parents=True, exist_ok=True)
+    timelines_dir().mkdir(parents=True, exist_ok=True)
+
+
+def api_key() -> str:
+    return os.environ.get("OPENROUTER_API_KEY", "").strip()
+
+
+def key_configured() -> bool:
+    return bool(api_key())
+
+
+def is_configured(settings: Settings) -> bool:
+    return key_configured() and settings.models_configured
+
+
+def default_settings() -> Settings:
+    return Settings()
+
+
+def load_settings() -> Settings:
+    """Read settings.json, falling back to defaults on any problem.
+
+    A malformed file must not stop the app from starting: the user needs the
+    Settings screen to fix it. The fallback is logged and never silently saved
+    over the broken file.
+    """
+    path = settings_path()
+    if not path.exists():
+        return default_settings()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("settings.json must contain an object")
+        return Settings.model_validate(data)
+    except Exception as exc:  # noqa: BLE001 - a broken config is a UI problem
+        log.warning("Could not read %s (%s); using defaults", path, exc)
+        return default_settings()
+
+
+def _write_json_atomic(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink(missing_ok=True)
+
+
+def save_settings(settings: Settings) -> Settings:
+    """Validate and atomically persist settings; returns the validated model."""
+    validated = Settings.model_validate(settings.model_dump(mode="json"))
+    _write_json_atomic(settings_path(), validated.model_dump(mode="json"))
+    return validated
+
+
+def seed_settings() -> bool:
+    """Create settings.json from the example if it is missing.
+
+    Returns True when a file was written. Used by install.sh and by a first
+    server start; an existing file is never overwritten.
+    """
+    path = settings_path()
+    if path.exists():
+        return False
+    ensure_dirs()
+    example = Path(__file__).with_name("settings.example.json")
+    if example.exists():
+        try:
+            data = json.loads(example.read_text(encoding="utf-8"))
+            validated = Settings.model_validate(data)
+        except Exception:  # noqa: BLE001
+            validated = default_settings()
+    else:
+        validated = default_settings()
+    _write_json_atomic(path, validated.model_dump(mode="json"))
+    return True

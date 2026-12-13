@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "gather": {
+    "model": "",
+    "effort": "medium",
+    "temperature": 0.2,
+    "max_tokens": 2000,
+    "timeout_seconds": 45
+  },
+  "create": {
+    "model": "",
+    "effort": "medium",
+    "temperature": 0.2,
+    "max_tokens": 24000,
+    "timeout_seconds": 300
+  },
+  "limits": {
+    "max_tracks": 500,
+    "max_events": 5000,
+    "max_generated_events": 300
+  },
+  "prompts": {
+    "gather": null,
+    "create": null,
+    "style": null
+  }
+}

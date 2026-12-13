@@ -58,3 +58,10 @@ data/
 # --- Everything under icons/ and tools/ is source: the SVG is the artwork and
 # the PNGs are committed so the README and the app do not depend on ImageMagick
 # being installed. They are regenerated together, never ignored separately. ---
+
+# --- Local screenshots and headless-browser output ---
+artifacts/
+screenshots/
+
+# --- Temporary atomic-write files (settings and timeline JSON) ---
+*.tmp

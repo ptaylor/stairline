@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StairLíne</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#/" aria-label="StairLíne home">
+        <img src="/icons/icon-64.png" width="36" height="36" alt="">
+        <span class="wordmark">StairLíne</span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a class="nav-link" href="#/settings">Settings</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="confirm-dialog" class="sheet">
+    <form method="dialog" class="sheet-form">
+      <h2 id="confirm-title">Confirm</h2>
+      <p id="confirm-body" class="sheet-copy"></p>
+      <div class="sheet-actions">
+        <button value="cancel" class="btn">Cancel</button>
+        <button value="ok" id="confirm-ok" class="btn btn-danger">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="edit-dialog" class="sheet">
+    <form id="edit-form" class="sheet-form" novalidate>
+      <h2>Edit timeline</h2>
+      <label class="field">
+        <span>Name</span>
+        <input id="edit-name" name="name" maxlength="100" required autocomplete="off">
+      </label>
+      <label class="field">
+        <span>Description</span>
+        <textarea id="edit-description" name="description" rows="4" maxlength="1000" required></textarea>
+      </label>
+      <p class="read-only">Timebounds: <span id="edit-bounds"></span>. Timebounds cannot be changed.</p>
+      <p id="edit-error" class="form-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn" id="edit-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="edit-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

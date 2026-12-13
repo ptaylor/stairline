@@ -18,21 +18,27 @@ guess as a fact.
 
 ## Status
 
-**Scaffolding; requirements pending.** There is no application code yet. The
-name, purpose, conventions, licence and icon — The Strata — are in place. Detailed
-requirements are still to be supplied; they will become `REQUIREMENTS.md` and
-will be the source of truth for **what** the app must do. Until they arrive, do
-not build features ahead of them, and treat the architecture under "Technology
-Stack" as provisional.
+**Foundation implemented; LLM creation and the interactive viewer are next.**
+The repository now has a local FastAPI server, durable JSON storage under
+`~/.local/state/stairline`, a timeline library (list, search, sort, edit
+name/description, delete with confirmation), a settings screen, an LLM metadata
+screen, and a read-only preview of stored tracks and events. `REQUIREMENTS.md`
+is at the root and is the source of truth for **what** the app must do.
 
 Known gaps:
 
-- No `REQUIREMENTS.md` yet, so scope, data model and screens are undecided.
-- No front end, server, storage or LLM call exists.
+- The requirements-gathering chat, OpenRouter client, generation jobs and
+  review/save flow are not implemented yet.
+- The interactive canvas viewer is a read-only preview; pan/zoom/search and the
+  accessible table are not built yet.
+- `stairline --demo` is accepted by the launcher but not implemented; do not
+  document it until it works.
+- The settings screen can store model slugs, effort, limits and prompt
+  overrides, but no model call uses them yet.
+- There is no headless-browser suite; the screens were checked manually in
+  Chrome at desktop and 390 px widths.
 - The icon is The Strata; the six directions explored while choosing it are
-  kept in `icons/proposals/`. The icon set is not yet wired into a page or
-  manifest.
-- No tests, build step or deployment path exists.
+  kept in `icons/proposals/`. The icon set is wired into the shell and favicon.
 
 ## Commands
 
@@ -40,10 +46,16 @@ A command appears here in the same commit that makes it work — never before,
 because a documented command that fails is worse than a missing one.
 
 ```sh
-./tools/make-icons.sh   # regenerate icons/*.png from icons/icon.svg (needs ImageMagick 7)
+./install.sh              # create .venv, install deps, link ~/bin/stairline
+stairline                 # 127.0.0.1:47832, opens the browser
+.venv/bin/pytest -q       # backend tests; no real API calls
+node --test test/*.test.js  # source-level frontend checks
+./tools/make-icons.sh     # regenerate icons/*.png from icons/icon.svg
 ```
 
-No app build, test or run command exists yet.
+`STAIRLINE_PORT`, `STAIRLINE_HOST`, `STAIRLINE_CONFIG_DIR` and
+`STAIRLINE_STATE_DIR` override the defaults. The OpenRouter key is
+`OPENROUTER_API_KEY` in the environment (or an ignored `.env`).
 
 ## Layout
 
@@ -51,21 +63,37 @@ No app build, test or run command exists yet.
 | --- | --- |
 | `README.md` | The user-facing front door: what the app is, how to run it, how to use it. |
 | `AGENTS.md` | This file: conventions, stack and attribution rules. |
+| `REQUIREMENTS.md` | Scope, in priority order. The "what". |
 | `LICENSE` | MIT. |
+| `stairline` | Bash launcher: resolves the checkout, checks dependencies, guards the port, opens the browser. |
+| `install.sh` | Idempotent venv/dependency installer, `~/bin/stairline` symlink and settings seed. |
+| `requirements.txt`, `requirements-dev.txt` | Pinned runtime and test dependencies. |
+| `server.py` | FastAPI app, routes, security headers, static serving, lifespan. |
+| `config.py` | XDG config/state paths, settings load/save, environment key. |
+| `models.py` | Pydantic models for settings, timeline storage and the HTTP boundary. |
+| `dates.py` | Historical dates: signed years, no year 0, precision/certainty, BCE/CE ranges. |
+| `storage.py` | Atomic timeline directories (`meta.json`, `content.json`, `llm.json`). |
+| `settings.example.json` | Settings template with empty model slugs and no key. |
+| `.env.example` | `OPENROUTER_API_KEY` placeholder only. |
+| `index.html`, `app.js`, `styles.css` | The shell, hash router and design-system tokens. |
+| `js/` | ES modules: API, router, UI helpers, theme, screens. No build step. |
+| `package.json` | `"type": "module"` for `node --test`; no dependencies. |
+| `tests/` | pytest: config, dates, storage and the HTTP boundary. |
+| `test/` | Node source-level checks for the frontend. |
 | `icons/icon.svg` | The chosen Strata mark and the single source of every app icon size. Flat fills only. |
 | `icons/icon-64.png`, `icon-192.png`, `icon-256.png`, `icon-512.png` | Rasterised app icons. |
 | `icons/apple-touch-icon.png` | 180 px, full-bleed for iOS. |
 | `icons/favicon.ico` | 16, 32 and 48 px in one file. |
-| `icons/proposals/` | The six directions explored while choosing the icon; `index.html` is the gallery and the six SVGs are its sources. Kept as design history, not shipped with the app. |
+| `icons/proposals/` | The six directions explored while choosing the icon; kept as design history, not shipped. |
 | `tools/make-icons.sh` | Rasterises `icons/icon.svg` into every PNG and the favicon. Development only. |
 | `.gitignore` | Part of every change; see "Keeping `.gitignore` current". |
-| `REQUIREMENTS.md` | *(To be added.)* Scope, in priority order. The "what". |
 
 ## Technology Stack
 
-Versions are pinned when the first code lands. Entries marked **planned** do not
-exist in the repository yet; they record the default direction so the first
-implementation does not start from zero. `REQUIREMENTS.md` overrides them.
+Versions are pinned in `requirements.txt` and `requirements-dev.txt`. Entries
+marked **planned** are not wired yet; they record the direction for the next
+milestone. `REQUIREMENTS.md` overrides this file when scope and architecture
+disagree.
 
 ### SVG (icon source)
 
@@ -102,65 +130,148 @@ implementation does not start from zero. `REQUIREMENTS.md` overrides them.
     require ImageMagick to be installed.
 - **Docs**: [ImageMagick](https://imagemagick.org/)
 
-### Vanilla web platform — HTML, CSS, ES modules (planned)
+### Vanilla web platform — HTML, CSS, ES modules
 
-- **Role**: the entire front end. No framework, bundler or transpiler unless a
-  requirement genuinely earns one.
+- **Role**: the entire front end: `index.html`, `app.js`, `styles.css` and the
+  ES modules under `js/`. No framework, bundler or transpiler.
 - **Version**: current evergreen browsers; no pinned runtime. No polyfills
   unless a required browser needs one.
 - **Best Practices**:
-  - Prefer plain ES modules and small, focused files. Keep timeline parsing,
-    validation, date arithmetic and layout maths in pure modules that can be
-    tested without a DOM.
-  - Build the DOM with `textContent`/`createElement` (or a tiny helper), never
-    `innerHTML`. A timeline title, an event description and an LLM reply are all
-    untrusted text.
+  - Prefer plain ES modules and small, focused files. Keep date arithmetic,
+    search, layout and validation in pure modules that can be tested without a
+    DOM.
+  - Build the DOM with `textContent`/`createElement` (or the tiny `el()` helper
+    in `js/ui.js`), never `innerHTML`. A timeline title, an event description
+    and an LLM reply are all untrusted text.
+  - The shell uses hash routes (`#/`, `#/new`, `#/t/<id>`, `#/settings`); the
+    screens are wired in `app.js`. Keep route changes working with the browser
+    Back button.
   - Design at phone width first; the timeline must remain readable and
     operable without hover. All controls are keyboard reachable.
-  - Light and dark are both first-class. Colour is never the only carrier of
+  - Light and dark are both first-class, using `light-dark()` tokens and a
+    classic pre-paint `js/theme-boot.js`. Colour is never the only carrier of
     meaning: approximate dates, disputed events and categories need a textual or
     shape cue too.
   - Respect `prefers-reduced-motion`; motion is an accent, never the thing that
     makes the timeline understandable.
-  - If the app is served from a sub-path, every asset URL is relative. A leading
-    `/` works locally and breaks the deployment.
+  - The server sends a strict CSP; all scripts are external modules. Do not add
+    an inline script or a third-party resource.
 - **Docs**: [MDN Web Docs](https://developer.mozilla.org/) ·
   [ES modules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules)
 
-### Python 3.11+ local server (planned, provisional)
+### Python 3.11+
 
-- **Role**: the likely home of the LLM call and the only holder of the API key,
-  so the browser never sees a secret. It would also serve the static app and
-  store saved timelines locally. A purely static build is acceptable only if
-  the person supplies their own key in the browser and the UI says so; this is
-  for `REQUIREMENTS.md` to decide.
-- **Version**: Python 3.11 or newer; standard library first. A framework must
-  remove more code than it adds.
+- **Role**: language for the local server, storage and tests.
+- **Version**: 3.11 or newer; developed and tested on 3.13.2. Pinned in the
+  `.venv` created by `install.sh`.
 - **Best Practices**:
-  - Configuration lives outside the checkout (for example
-    `~/.config/stairline/config`) or in an ignored `.env`. A key is never
-    committed, never put in a URL, and never logged.
-  - The server binds to localhost by default. It has no authentication, so it is
-    not exposed to a network without a deliberate decision and a README warning.
-  - Validate every request body and cap its size. Treat the LLM's reply as
-    untrusted input on the way back.
-  - Set explicit timeouts on outbound calls. A slow model must not hang the UI
-    or the server.
-  - Keep provider-specific code in one module, so another provider is a
-    replacement rather than a rewrite.
+  - Keep the standard library for JSON, paths and file locking; a framework is
+    justified only where it removes more code than it adds.
+  - Use type hints and Pydantic models at every untrusted boundary.
+  - Run inside `.venv/` (git-ignored); the launcher prefers
+    `.venv/bin/python` and falls back to `python3`.
 - **Docs**: [Python](https://docs.python.org/3/) ·
-  [http.server](https://docs.python.org/3/library/http.server.html) ·
   [venv](https://docs.python.org/3/library/venv.html)
 
-### LLM provider — via OpenRouter (planned, provisional)
+### FastAPI + Uvicorn
 
-- **Role**: turns a person's description of a subject into a structured draft
-  timeline of events and periods.
-- **Version**: HTTP API, unversioned. The provider and model slug are pinned in
-  configuration, not hard-coded, and are chosen only after measuring accuracy,
-  latency and cost on real timeline prompts. OpenRouter is the default
-  assumption because it is already used by the sibling project `cnuasach`; it is
-  not yet a commitment.
+- **Role**: the local HTTP server and typed API boundary. Chosen because the app
+  needs long-running, cancellable LLM calls, request validation and a test client
+  that can mock the provider transport.
+- **Version**: `fastapi==0.162.2`, `uvicorn==0.54.0` (plain Uvicorn, not
+  `[standard]`). Pinned in `requirements.txt`.
+- **Best Practices**:
+  - Keep routes thin: validate with Pydantic, delegate storage and LLM work to
+    modules, and return JSON-safe models.
+  - Bind `127.0.0.1` by default; there is no authentication. Validate `Origin`
+    on state-changing API requests and keep the security headers middleware.
+  - Serve only the frontend: `/`, `/app.js`, `/styles.css`, `/js/**` and an
+    explicit icon allowlist. Never mount the repository root or
+    `icons/proposals/`.
+  - Use dependency injection (`get_store`, `get_settings`) so tests can override
+    the store and the HTTP client.
+  - Keep a 2 MB API body cap and a strict CSP. A local server is still reachable
+    from a random page in the same browser.
+- **Docs**: [FastAPI](https://fastapi.tiangolo.com/) ·
+  [Uvicorn](https://www.uvicorn.org/)
+
+### Pydantic v2
+
+- **Role**: validates settings, stored timelines and every HTTP request; will
+  validate the untrusted LLM reply.
+- **Version**: `pydantic==2.14.3`.
+- **Best Practices**:
+  - Use `extra="forbid"` for request models where a client must not smuggle in
+    fields (for example timebounds on a timeline PATCH).
+  - Normalise uncertain model vocabulary (`unknown` precision/certainty) rather
+    than rejecting the whole answer; never upgrade an uncertain value to
+    `exact`.
+  - Dates are a dedicated model, not `datetime.date`/`Date`; see `dates.py`.
+- **Docs**: [Pydantic](https://docs.pydantic.dev/)
+
+### httpx
+
+- **Role**: the OpenRouter HTTP client and the test transport mock. It is pinned
+  now for the LLM milestone; no route uses it yet.
+- **Version**: `httpx==0.28.1`.
+- **Best Practices**:
+  - Use one shared `AsyncClient` in the app lifespan, with explicit timeouts.
+  - Mock it with `httpx.MockTransport`; no test may call the real API or cost
+    money.
+  - Never log an authorization header, prompt or raw model output to stdout.
+- **Docs**: [httpx](https://www.python-httpx.org/)
+
+### JSON state on disk
+
+- **Role**: the initial persistence layer, under
+  `XDG_STATE_HOME/stairline` (default `~/.local/state/stairline`). Each timeline
+  is a directory with `meta.json`, `content.json` and `llm.json`; settings live
+  under `XDG_CONFIG_HOME/stairline`.
+- **Version**: format version 1 (`stairline.timeline/1`).
+- **Best Practices**:
+  - Write a new timeline to a temporary sibling directory, fsync the files, then
+    `os.replace` into place. Rewrite `meta.json` atomically for name/description
+    edits.
+  - Validate ids against `^[0-9a-f]{16}$`; derive paths only from validated ids.
+  - The list screen reads only `meta.json`; a corrupt content file must not take
+    down the list.
+  - Gather sessions and generation jobs will be in memory with a TTL; nothing is
+    written until the user reviews and saves.
+- **Docs**: [json](https://docs.python.org/3/library/json.html) ·
+  [os.replace](https://docs.python.org/3/library/os.html#os.replace) ·
+  [XDG Base Directory](https://specifications.freedesktop.org/basedir-spec/latest/)
+
+### Node.js (development only)
+
+- **Role**: runs the source-level frontend checks with `node --test`. It is not
+  a runtime dependency of the app.
+- **Version**: Node 20+; developed on 22.22.0. No npm dependencies.
+- **Best Practices**:
+  - Keep `package.json` to `"type": "module"` and a test script; commit a
+    lockfile only when a real dependency lands.
+  - Pure modules under `js/` must be importable without a DOM; that is what the
+    node tests cover.
+- **Docs**: [node:test](https://nodejs.org/api/test.html)
+
+### pytest (development only)
+
+- **Role**: backend tests for config, dates, storage and the HTTP boundary.
+- **Version**: `pytest==9.2.0`.
+- **Best Practices**:
+  - `tests/conftest.py` isolates `XDG_CONFIG_HOME`/`XDG_STATE_HOME` (via
+    `STAIRLINE_CONFIG_DIR`/`STAIRLINE_STATE_DIR`) and removes the key.
+  - Use `fastapi.testclient.TestClient` and dependency overrides; no test may
+    call the real OpenRouter API.
+- **Docs**: [pytest](https://docs.pytest.org/)
+
+### OpenRouter (planned; not yet wired)
+
+- **Role**: the initial gateway for the gather and create models. The future
+  `llm.py` client will call `https://openrouter.ai/api/v1/chat/completions`
+  directly with `httpx`; there is no SDK.
+- **Version**: HTTP API, unversioned. The provider and model slug are configured
+  per phase in Settings, never hard-coded. There is no default model; creation is
+  blocked until both slugs and `OPENROUTER_API_KEY` are present.
 - **Best Practices**:
   - Ask for **structured JSON** and validate it against a schema. A prose reply
     is not a timeline.
