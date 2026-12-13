@@ -126,7 +126,27 @@ function promptsSection(prompts, inputs) {
     });
     area.value = value || "";
     inputs[name] = area;
-    return field(label, area, hint);
+    const reset = el("button", {
+      class: "btn btn-quiet",
+      type: "button",
+      text: "Reset to default",
+      onclick: () => {
+        area.value = "";
+        area.focus();
+      },
+    });
+    return el(
+      "div",
+      { class: "field" },
+      el(
+        "span",
+        { class: "field-head" },
+        el("span", { text: label }),
+        reset,
+      ),
+      area,
+      el("span", { class: "field-hint", text: hint }),
+    );
   };
   return el(
     "details",
@@ -134,7 +154,7 @@ function promptsSection(prompts, inputs) {
     el("summary", { text: "Prompt templates" }),
     el("p", {
       class: "field-hint",
-      text: "The effective prompt is copied into every LLM call's metadata, so editing a template never changes history.",
+      text: "Leave a template empty to use the built-in default. The effective prompt is copied into every LLM call's metadata, so editing a template never changes history.",
     }),
     make("prompts.gather", "Gather prompt", prompts.gather),
     make("prompts.create", "Create prompt", prompts.create),
@@ -143,6 +163,16 @@ function promptsSection(prompts, inputs) {
 }
 
 function statusCard(data) {
+  if (data.demo) {
+    return el(
+      "div",
+      { class: "status-card" },
+      el("p", { text: "Demo mode." }),
+      el("p", {
+        text: "The app uses a fixed demo model: no key, no network and no writes outside a temporary directory. Settings edits are temporary.",
+      }),
+    );
+  }
   const key = data.key_configured
     ? "OPENROUTER_API_KEY is set."
     : "OPENROUTER_API_KEY is not set. Set it in the shell or in .env; the app never stores it.";

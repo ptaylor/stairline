@@ -57,11 +57,28 @@ def api_key() -> str:
     return os.environ.get("OPENROUTER_API_KEY", "").strip()
 
 
+def demo_mode() -> bool:
+    """True when the launcher started the app with ``--demo``.
+
+    Demo mode never touches real state or the network: the launcher points the
+    XDG directories at a temporary directory, and the server uses a deterministic
+    fake model. It is opted into per process, never persisted.
+    """
+    return os.environ.get("STAIRLINE_DEMO", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
 def key_configured() -> bool:
     return bool(api_key())
 
 
 def is_configured(settings: Settings) -> bool:
+    if demo_mode():
+        return True
     return key_configured() and settings.models_configured
 
 

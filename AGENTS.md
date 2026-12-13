@@ -18,30 +18,32 @@ guess as a fact.
 
 ## Status
 
-**Timeline library and interactive canvas viewer implemented; LLM creation is
-next.** The repository has a local FastAPI server, durable JSON storage under
-`~/.local/state/stairline`, a timeline library (list, search, sort, edit
-name/description, delete with confirmation), a settings screen, an LLM metadata
-screen, and an interactive canvas timeline with zoom presets, panning, search,
-event details, reference links, group collapse and a list/table view. It was
-exercised with an 80-track/800-event fixture. `REQUIREMENTS.md` is at the root
-and is the source of truth for **what** the app must do.
+**The gather, generation, review and save flow is implemented, with a
+deterministic demo mode.** The repository has a local FastAPI server, durable
+JSON storage under `~/.local/state/stairline`, a timeline library (list, search,
+sort, edit name/description, delete with confirmation), a settings screen, an
+LLM metadata screen, an interactive canvas timeline with zoom presets, panning,
+search, event details, reference links, group collapse, a minimap overview,
+undated/outside trays and a list/table view, and the OpenRouter gather/create
+flow with review before saving. It was exercised with an 80-track/800-event
+fixture and through a headless Chrome walkthrough. `REQUIREMENTS.md` is at the
+root and is the source of truth for **what** the app must do.
 
 Known gaps:
 
-- The requirements-gathering chat, OpenRouter client, generation jobs and
-  review/save flow are not implemented yet.
-- The create prompt and the review warning for a missing event reference are
-  part of the LLM milestone; the event schema, counts, details and table already
-  show a missing reference plainly.
-- The viewer has no minimap/overview strip and no dedicated undated/outside
-  trays; those events are counted in the summary and listed in the table.
-- `stairline --demo` is accepted by the launcher but not implemented; do not
-  document it until it works.
-- The settings screen can store model slugs, effort, limits and prompt
-  overrides, but no model call uses them yet.
-- There is no committed headless-browser suite; the viewer was checked through
-  Chrome DevTools Protocol at desktop and 390 px, in light and dark.
+- Gather sessions and generation jobs are in memory with a six-hour TTL. A
+  server restart loses an unsaved draft or an uncompleted job; only an explicit
+  review and save writes a timeline.
+- Schema-invalid model output fails with a readable error. Only transport
+  errors, 5xx and malformed JSON get one automatic retry; there is no prose
+  "fix it" pass.
+- Delete is permanent after confirmation; there is no trash.
+- The in-browser tests cover the demo walkthrough at desktop and phone width,
+  with the list and viewer checked in light and dark; there is no
+  visual-regression image comparison.
+- `stairline --demo` uses a temporary state/config directory and a fixed,
+  human-checked classical-composers fixture. It is a demo, not evidence that a
+  model's output is verified.
 - The icon is The Strata; the six directions explored while choosing it are
   kept in `icons/proposals/`. The icon set is wired into the shell and favicon.
 
@@ -51,11 +53,15 @@ A command appears here in the same commit that makes it work — never before,
 because a documented command that fails is worse than a missing one.
 
 ```sh
-./install.sh              # create .venv, install deps, link ~/bin/stairline
-stairline                 # 127.0.0.1:47832, opens the browser
-.venv/bin/pytest -q       # backend tests; no real API calls
-node --test test/*.test.js  # pure frontend tests and source checks
-./tools/make-icons.sh     # regenerate icons/*.png from icons/icon.svg
+./install.sh                 # create .venv, install deps, link ~/bin/stairline
+stairline                    # 127.0.0.1:47832, opens the browser
+stairline --demo             # fixed demo model/data; no key, no network, temp state
+.venv/bin/pytest -q          # backend tests; no real API calls
+node --test test/*.test.js   # pure frontend tests and source checks
+node tools/browser-check.mjs # headless Chrome demo walkthrough; needs Chrome
+OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
+  --gather-model <slug> --create-model <slug>   # one real, measured run; never in tests
+./tools/make-icons.sh        # regenerate icons/*.png from icons/icon.svg
 ```
 
 `STAIRLINE_PORT`, `STAIRLINE_HOST`, `STAIRLINE_CONFIG_DIR` and
@@ -78,6 +84,10 @@ node --test test/*.test.js  # pure frontend tests and source checks
 | `models.py` | Pydantic models for settings, timeline storage and the HTTP boundary. |
 | `dates.py` | Historical dates: signed years, no year 0, precision/certainty, BCE/CE ranges. |
 | `storage.py` | Atomic timeline directories (`meta.json`, `content.json`, `llm.json`). |
+| `jobs.py` | In-memory gather sessions and generation jobs with a six-hour TTL and caps. |
+| `llm.py` | OpenRouter client, JSON parsing, schema normalisation, usage/cost records. |
+| `prompts.py` | Gather/create system prompts and the shared plain-English style guide. |
+| `demo.py` | The fixed demo timeline and fake LLM used by `stairline --demo`. |
 | `settings.example.json` | Settings template with empty model slugs and no key. |
 | `.env.example` | `OPENROUTER_API_KEY` placeholder only. |
 | `index.html`, `app.js`, `styles.css` | The shell, hash router and design-system tokens. |
@@ -93,14 +103,14 @@ node --test test/*.test.js  # pure frontend tests and source checks
 | `icons/favicon.ico` | 16, 32 and 48 px in one file. |
 | `icons/proposals/` | The six directions explored while choosing the icon; kept as design history, not shipped. |
 | `tools/make-icons.sh` | Rasterises `icons/icon.svg` into every PNG and the favicon. Development only. |
+| `tools/browser-check.mjs` | Headless Chrome walkthrough of demo mode. Development only; screenshots go to the ignored `artifacts/`. |
+| `tools/live-check.py` | One real, explicitly paid OpenRouter run for measuring a model. Development only; never called by tests. |
 | `.gitignore` | Part of every change; see "Keeping `.gitignore` current". |
 
 ## Technology Stack
 
-Versions are pinned in `requirements.txt` and `requirements-dev.txt`. Entries
-marked **planned** are not wired yet; they record the direction for the next
-milestone. `REQUIREMENTS.md` overrides this file when scope and architecture
-disagree.
+Versions are pinned in `requirements.txt` and `requirements-dev.txt`.
+`REQUIREMENTS.md` overrides this file when scope and architecture disagree.
 
 ### SVG (icon source)
 
@@ -218,8 +228,9 @@ disagree.
   - Serve only the frontend: `/`, `/app.js`, `/styles.css`, `/js/**` and an
     explicit icon allowlist. Never mount the repository root or
     `icons/proposals/`.
-  - Use dependency injection (`get_store`, `get_settings`) so tests can override
-    the store and the HTTP client.
+  - Use dependency injection (`get_store`, `get_settings`, `get_http`,
+    `get_jobs`) so tests can override the store, settings, HTTP client and job
+    manager.
   - Keep a 2 MB API body cap and a strict CSP. A local server is still reachable
     from a random page in the same browser.
 - **Docs**: [FastAPI](https://fastapi.tiangolo.com/) ·
@@ -227,8 +238,8 @@ disagree.
 
 ### Pydantic v2
 
-- **Role**: validates settings, stored timelines and every HTTP request; will
-  validate the untrusted LLM reply.
+- **Role**: validates settings, stored timelines, every HTTP request, and the
+  untrusted LLM reply.
 - **Version**: `pydantic==2.14.3`.
 - **Best Practices**:
   - Use `extra="forbid"` for request models where a client must not smuggle in
@@ -241,8 +252,8 @@ disagree.
 
 ### httpx
 
-- **Role**: the OpenRouter HTTP client and the test transport mock. It is pinned
-  now for the LLM milestone; no route uses it yet.
+- **Role**: the OpenRouter HTTP client and the test transport mock. Calls are
+  made directly, with no SDK.
 - **Version**: `httpx==0.28.1`.
 - **Best Practices**:
   - Use one shared `AsyncClient` in the app lifespan, with explicit timeouts.
@@ -265,23 +276,30 @@ disagree.
   - Validate ids against `^[0-9a-f]{16}$`; derive paths only from validated ids.
   - The list screen reads only `meta.json`; a corrupt content file must not take
     down the list.
-  - Gather sessions and generation jobs will be in memory with a TTL; nothing is
-    written until the user reviews and saves.
+  - Gather sessions and generation jobs are in memory with a TTL; nothing is
+    written until the user reviews and saves. A restart loses them.
 - **Docs**: [json](https://docs.python.org/3/library/json.html) ·
   [os.replace](https://docs.python.org/3/library/os.html#os.replace) ·
   [XDG Base Directory](https://specifications.freedesktop.org/basedir-spec/latest/)
 
 ### Node.js (development only)
 
-- **Role**: runs the source-level frontend checks with `node --test`. It is not
-  a runtime dependency of the app.
-- **Version**: Node 20+; developed on 22.22.0. No npm dependencies.
+- **Role**: runs the source-level frontend checks with `node --test` and the
+  headless Chrome walkthrough in `tools/browser-check.mjs`. It is not a runtime
+  dependency of the app.
+- **Version**: Node 20+; developed on 22.22.0. No npm dependencies. The browser
+  check uses Node's global `WebSocket` and `fetch`, so it needs Node 22 in
+  practice, plus an installed Google Chrome or Chromium.
 - **Best Practices**:
   - Keep `package.json` to `"type": "module"` and a test script; commit a
     lockfile only when a real dependency lands.
   - Pure modules under `js/` must be importable without a DOM; that is what the
     node tests cover.
-- **Docs**: [node:test](https://nodejs.org/api/test.html)
+  - The browser check must start demo mode, never a real key, and fail on any
+    console error or uncaught exception. Screenshots are ignored output under
+    `artifacts/`, not fixtures.
+- **Docs**: [node:test](https://nodejs.org/api/test.html) ·
+  [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/)
 
 ### pytest (development only)
 
@@ -294,14 +312,15 @@ disagree.
     call the real OpenRouter API.
 - **Docs**: [pytest](https://docs.pytest.org/)
 
-### OpenRouter (planned; not yet wired)
+### OpenRouter
 
-- **Role**: the initial gateway for the gather and create models. The future
-  `llm.py` client will call `https://openrouter.ai/api/v1/chat/completions`
-  directly with `httpx`; there is no SDK.
+- **Role**: the gateway for the gather and create models. `llm.py` calls
+  `https://openrouter.ai/api/v1/chat/completions` directly with `httpx`; there
+  is no SDK.
 - **Version**: HTTP API, unversioned. The provider and model slug are configured
   per phase in Settings, never hard-coded. There is no default model; creation is
-  blocked until both slugs and `OPENROUTER_API_KEY` are present.
+  blocked until both slugs and `OPENROUTER_API_KEY` are present, except in demo
+  mode, which never calls the network.
 - **Best Practices**:
   - Ask for **structured JSON** and validate it against a schema. A prose reply
     is not a timeline.

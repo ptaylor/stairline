@@ -85,3 +85,74 @@ export function getSettings() {
 export function saveSettings(settings) {
   return request("/api/settings", { method: "PUT", body: settings });
 }
+
+export function createGatherSession(payload, signal) {
+  return request("/api/gather/sessions", { method: "POST", body: payload, signal });
+}
+
+export function getGatherSession(id, signal) {
+  return request(`/api/gather/sessions/${encodeURIComponent(id)}`, { signal });
+}
+
+export function startGatherSession(id, signal) {
+  return request(`/api/gather/sessions/${encodeURIComponent(id)}/start`, {
+    method: "POST",
+    signal,
+  });
+}
+
+export function patchGatherSession(id, patch) {
+  return request(`/api/gather/sessions/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: patch,
+  });
+}
+
+export function sendGatherMessage(id, message, signal) {
+  return request(`/api/gather/sessions/${encodeURIComponent(id)}/messages`, {
+    method: "POST",
+    body: { message },
+    signal,
+  });
+}
+
+export function cancelGatherSession(id) {
+  return request(`/api/gather/sessions/${encodeURIComponent(id)}/cancel`, {
+    method: "POST",
+  });
+}
+
+export function deleteGatherSession(id) {
+  return request(`/api/gather/sessions/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export function confirmGatherSession(id, payload) {
+  return request(`/api/gather/sessions/${encodeURIComponent(id)}/confirm`, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export function generateFromSession(id) {
+  return request(`/api/gather/sessions/${encodeURIComponent(id)}/generate`, {
+    method: "POST",
+  });
+}
+
+export function getJob(id, signal) {
+  return request(`/api/jobs/${encodeURIComponent(id)}`, { signal });
+}
+
+export function cancelJob(id) {
+  return request(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+}
+
+export function deleteJob(id) {
+  return request(`/api/jobs/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function saveTimeline(payload) {
+  return request("/api/timelines", { method: "POST", body: payload });
+}

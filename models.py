@@ -355,6 +355,7 @@ class SettingsResponse(BaseModel):
     settings: Settings
     configured: bool
     key_configured: bool
+    demo: bool = False
 
 
 class HealthResponse(BaseModel):
@@ -364,3 +365,4 @@ class HealthResponse(BaseModel):
     key_configured: bool
     gather_model: str
     create_model: str
+    demo: bool = False

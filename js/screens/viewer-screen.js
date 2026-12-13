@@ -29,7 +29,10 @@ const AXIS_HEIGHT = 38;
 
 function summary(prepared) {
   const meta = prepared.meta;
-  const counts = meta.counts || {};
+  const counts = meta.counts || {
+    tracks: prepared.tracks.length,
+    events: prepared.events.length,
+  };
   const unreferenced = prepared.events.filter((event) => !event.source?.url).length;
   const row = el(
     "div",
@@ -93,8 +96,9 @@ function detailsFor(event) {
   );
 }
 
-function mountViewer(data, timelineId, root) {
+export function mountViewer(data, timelineId, root, options = {}) {
   const prepared = prepareTimeline(data);
+  const embedded = Boolean(options.embedded);
   const eventByKey = new Map(prepared.events.map((event) => [event.key, event]));
   let view = fitView(prepared.bounds);
   let selectedKey = null;
@@ -111,7 +115,9 @@ function mountViewer(data, timelineId, root) {
   let dragLastX = 0;
   let dragStartY = 0;
 
-  const section = el("section", { class: "viewer-screen" });
+  const section = el("section", {
+    class: embedded ? "viewer-screen viewer-embedded" : "viewer-screen",
+  });
   const searchInput = el("input", {
     class: "search-input viewer-search",
     type: "search",
@@ -157,9 +163,20 @@ function mountViewer(data, timelineId, root) {
   scroller.append(spacer);
   const tooltip = el("div", { class: "viewer-tooltip", hidden: true });
   const stage = el("div", { class: "viewer-stage" }, canvas, scroller, tooltip);
+  const minimap = el("canvas", {
+    class: "viewer-minimap",
+    "aria-hidden": "true",
+  });
+  const minimapWrap = el(
+    "div",
+    { class: "viewer-minimap-wrap", title: "Click or drag to move the view" },
+    minimap,
+  );
   const details = el("div", { class: "viewer-details", hidden: true });
   const tablePanel = el("div", { class: "viewer-table", hidden: true });
+  const trays = el("div", { class: "viewer-trays" });
   const ctx = canvas.getContext("2d");
+  const miniCtx = minimap.getContext("2d");
 
   const head = el(
     "div",
@@ -173,11 +190,13 @@ function mountViewer(data, timelineId, root) {
     el(
       "div",
       { class: "head-actions" },
-      el("a", {
-        class: "btn",
-        href: `#/t/${encodeURIComponent(timelineId)}/metadata`,
-        text: "LLM metadata",
-      }),
+      timelineId
+        ? el("a", {
+            class: "btn",
+            href: `#/t/${encodeURIComponent(timelineId)}/metadata`,
+            text: "LLM metadata",
+          })
+        : null,
       el("a", { class: "btn", href: "#/", text: "All timelines" }),
     ),
   );
@@ -192,16 +211,59 @@ function mountViewer(data, timelineId, root) {
   );
 
   section.append(
-    head,
-    el("p", { class: "lede", text: prepared.meta.description || "" }),
-    summary(prepared),
+    ...(embedded
+      ? []
+      : [
+          head,
+          el("p", { class: "lede", text: prepared.meta.description || "" }),
+          summary(prepared),
+        ]),
     toolbar,
     results,
     status,
+    minimapWrap,
     stage,
     details,
+    trays,
     tablePanel,
   );
+
+  function buildTrays() {
+    clear(trays);
+    const makeTray = (title, events) => {
+      if (!events.length) return null;
+      return el(
+        "details",
+        { class: "viewer-tray" },
+        el("summary", { text: `${title} (${events.length})` }),
+        el(
+          "div",
+          { class: "viewer-tray-list" },
+          ...events.map((event) =>
+            el(
+              "button",
+              {
+                class: "viewer-tray-item",
+                type: "button",
+                onclick: () => selectEvent(event),
+              },
+              el("span", { class: "viewer-tray-title", text: event.title }),
+              el("span", {
+                class: "viewer-tray-meta",
+                text: `${event.track.name} · ${formatDate(event.start, { short: true })}`,
+              }),
+            ),
+          ),
+        ),
+      );
+    };
+    const undatedTray = makeTray("Undated", prepared.undated);
+    const outsideTray = makeTray("Outside the range", prepared.outside);
+    if (undatedTray) trays.append(undatedTray);
+    if (outsideTray) trays.append(outsideTray);
+    trays.hidden = !undatedTray && !outsideTray;
+  }
+  buildTrays();
 
   const selectedEvent = () => (selectedKey ? eventByKey.get(selectedKey) : null);
 
@@ -218,6 +280,62 @@ function mountViewer(data, timelineId, root) {
     const selected = selectedEvent();
     if (selected) parts.push(`selected: ${selected.title}`);
     status.textContent = parts.join(" · ");
+  }
+
+  function drawMinimap() {
+    if (!miniCtx || !section.isConnected) return;
+    const rect = minimapWrap.getBoundingClientRect();
+    const width = Math.max(1, rect.width);
+    const height = 34;
+    const dpr = window.devicePixelRatio || 1;
+    if (minimap.width !== Math.round(width * dpr) || minimap.height !== Math.round(height * dpr)) {
+      minimap.width = Math.round(width * dpr);
+      minimap.height = Math.round(height * dpr);
+    }
+    miniCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    miniCtx.clearRect(0, 0, width, height);
+    const colors = resolveColors();
+    miniCtx.fillStyle = colors.bgSoft;
+    miniCtx.fillRect(0, 0, width, height);
+
+    const bounds = prepared.bounds;
+    const total = Math.max(1e-9, bounds[1] - bounds[0]);
+    const buckets = Math.max(1, Math.floor(width / 3));
+    const density = new Array(buckets).fill(0);
+    for (const event of prepared.events) {
+      if (!event.range || event.outside) continue;
+      const start = Math.max(bounds[0], event.range[0]);
+      const end = Math.min(bounds[1], event.range[1]);
+      if (end < start) continue;
+      const first = Math.min(buckets - 1, Math.floor(((start - bounds[0]) / total) * buckets));
+      const last = Math.min(buckets - 1, Math.floor(((end - bounds[0]) / total) * buckets));
+      for (let index = first; index <= last; index += 1) density[index] += 1;
+    }
+    const peak = Math.max(1, ...density);
+    miniCtx.fillStyle = colors.accent;
+    miniCtx.globalAlpha = 0.55;
+    const bucketWidth = width / buckets;
+    for (let index = 0; index < buckets; index += 1) {
+      if (!density[index]) continue;
+      const barHeight = Math.max(2, (density[index] / peak) * (height - 8));
+      miniCtx.fillRect(index * bucketWidth, height - barHeight, Math.max(1, bucketWidth - 1), barHeight);
+    }
+    miniCtx.globalAlpha = 1;
+
+    const viewLeft = ((view.start - bounds[0]) / total) * width;
+    const viewWidth = ((view.end - view.start) / total) * width;
+    miniCtx.fillStyle = colors.surface;
+    miniCtx.globalAlpha = 0.12;
+    miniCtx.fillRect(viewLeft, 0, Math.max(2, viewWidth), height);
+    miniCtx.globalAlpha = 1;
+    miniCtx.strokeStyle = colors.accent;
+    miniCtx.lineWidth = 1.5;
+    miniCtx.strokeRect(
+      Math.max(0.75, viewLeft),
+      0.75,
+      Math.min(width - 1.5, Math.max(2, viewWidth)),
+      height - 1.5,
+    );
   }
 
   function redraw() {
@@ -268,6 +386,7 @@ function mountViewer(data, timelineId, root) {
       selectedKey,
       hoverKey,
     });
+    drawMinimap();
     updateStatus(layout);
   }
 
@@ -393,6 +512,37 @@ function mountViewer(data, timelineId, root) {
   for (const button of presetButtons) {
     button.addEventListener("click", () => applyPreset(button.dataset.preset));
   }
+
+  let miniDragging = false;
+  function moveViewToMinimap(clientX) {
+    const rect = minimapWrap.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    const year = prepared.bounds[0] + ratio * (prepared.bounds[1] - prepared.bounds[0]);
+    const size = span(view);
+    view = clampView(
+      { start: year - size / 2, end: year + size / 2 },
+      prepared.bounds,
+      0.5,
+    );
+    scheduleRedraw();
+  }
+  minimapWrap.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    miniDragging = true;
+    minimapWrap.setPointerCapture(event.pointerId);
+    moveViewToMinimap(event.clientX);
+    event.preventDefault();
+  });
+  minimapWrap.addEventListener("pointermove", (event) => {
+    if (!miniDragging) return;
+    moveViewToMinimap(event.clientX);
+    event.preventDefault();
+  });
+  const endMini = () => {
+    miniDragging = false;
+  };
+  minimapWrap.addEventListener("pointerup", endMini);
+  minimapWrap.addEventListener("pointercancel", endMini);
 
   function goTo() {
     const range = parseYearQuery(gotoInput.value);
@@ -630,6 +780,14 @@ function mountViewer(data, timelineId, root) {
   window.requestAnimationFrame(() => {
     redraw();
   });
+  return () => {
+    observer.disconnect();
+    scheme.removeEventListener?.("change", scheduleRedraw);
+    window.removeEventListener("pointerup", endPointer);
+    window.removeEventListener("pointercancel", endPointer);
+    if (raf) window.cancelAnimationFrame(raf);
+    raf = 0;
+  };
 }
 
 export async function renderViewer(root, timelineId) {

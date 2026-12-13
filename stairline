@@ -45,6 +45,31 @@ if ! "$python" -c "import fastapi, uvicorn, httpx, pydantic" >/dev/null 2>&1; th
   exit 1
 fi
 
+args=()
+demo=0
+case "${STAIRLINE_DEMO:-}" in
+  1|true|yes|on) demo=1 ;;
+esac
+skip_browser=${STAIRLINE_NO_BROWSER:-}
+for arg in "$@"; do
+  case $arg in
+    --demo) demo=1 ;;
+    --help|--version) skip_browser=1; args+=("$arg") ;;
+    *) args+=("$arg") ;;
+  esac
+done
+if [ "$demo" = "1" ]; then
+  export STAIRLINE_DEMO=1
+  # Demo mode must not touch real timelines or settings. Keep both in a fresh
+  # temporary directory, so stopping the app discards everything it created.
+  demo_root=$(mktemp -d "${TMPDIR:-/tmp}/stairline-demo.XXXXXX")
+  export STAIRLINE_CONFIG_DIR="$demo_root/config"
+  export STAIRLINE_STATE_DIR="$demo_root/state"
+  cleanup_demo() { rm -rf "$demo_root"; }
+  trap cleanup_demo EXIT
+  trap 'exit 130' INT TERM
+fi
+
 # A local .env is a convenience; an already-exported key always wins.
 if [ -z "${OPENROUTER_API_KEY:-}" ] && [ -f "$repo/.env" ]; then
   set -a
@@ -52,13 +77,13 @@ if [ -z "${OPENROUTER_API_KEY:-}" ] && [ -f "$repo/.env" ]; then
   . "$repo/.env"
   set +a
 fi
-if [ -z "${OPENROUTER_API_KEY:-}" ]; then
+if [ -z "${OPENROUTER_API_KEY:-}" ] && [ "$demo" = "0" ]; then
   echo "stairline: OPENROUTER_API_KEY is not set; the app starts, but creation needs it." >&2
   echo "  export OPENROUTER_API_KEY=...   (or put it in $repo/.env)" >&2
 fi
 
 config_dir=${STAIRLINE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/stairline}
-if [ ! -f "$config_dir/settings.json" ]; then
+if [ "$demo" = "0" ] && [ ! -f "$config_dir/settings.json" ]; then
   echo "stairline: no settings at $config_dir/settings.json." >&2
   echo "  Run $repo/install.sh, or use the Settings screen after it starts." >&2
 fi
@@ -74,20 +99,6 @@ if [ "$port" != "0" ] && command -v lsof >/dev/null 2>&1; then
     echo "  Or use another port: STAIRLINE_PORT=$((port + 1)) stairline" >&2
     exit 1
   fi
-fi
-
-args=()
-demo=0
-skip_browser=${STAIRLINE_NO_BROWSER:-}
-for arg in "$@"; do
-  case $arg in
-    --demo) demo=1 ;;
-    --help|--version) skip_browser=1; args+=("$arg") ;;
-    *) args+=("$arg") ;;
-  esac
-done
-if [ "$demo" = "1" ]; then
-  export STAIRLINE_DEMO=1
 fi
 
 open_when_ready() {
@@ -126,7 +137,13 @@ if [ -z "$skip_browser" ] && [ "$port" != "0" ]; then
 fi
 
 cd "$repo"
+uvicorn_args=("$python" -m uvicorn server:app --host "$host" --port "$port")
 if [ ${#args[@]} -gt 0 ]; then
-  exec "$python" -m uvicorn server:app --host "$host" --port "$port" "${args[@]}"
+  uvicorn_args+=("${args[@]}")
 fi
-exec "$python" -m uvicorn server:app --host "$host" --port "$port"
+if [ "$demo" = "1" ]; then
+  # Do not exec: the EXIT trap must remove the temporary demo state.
+  "${uvicorn_args[@]}"
+  exit $?
+fi
+exec "${uvicorn_args[@]}"

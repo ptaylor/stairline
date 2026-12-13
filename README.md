@@ -15,35 +15,47 @@ and no assumption that the first draft is the last word.
 
 ## Status
 
-**The timeline library and interactive viewer work; LLM creation is next.**
+**The full gather → generate → review → save flow works, with a deterministic
+demo mode.**
 
 Working now:
 
-- The timeline library: list, search, sort, edit the name/description, and
-  delete with confirmation.
+- A requirements-gathering chat with an editable name, description and
+  timebounds. The assistant asks only what matters, can fix wording and suggest
+  bounds, and **Use these details** confirms them before anything is generated.
+- An OpenRouter client for two independently configured models (gather and
+  create), with JSON replies validated against the timeline schema, one retry for
+  transport/5xx/malformed JSON, and no model hard-coded.
+- Generation jobs with progress, cancellation, bounded output and a
+  review-before-save screen: a live preview, every event in a text table,
+  warnings for dropped or uncertain material, and missing-reference counts. The
+  final name and description are editable; generated content is read-only.
+- Required event references: the create prompt asks for one per event and says a
+  missing reference is better than a fabricated one. Missing references are
+  counted, warned about and shown as **No reference**.
 - An interactive canvas timeline: a horizontal axis, tracks and groups, point
   and span events, **Fit / Century / Decade / Year** presets, drag or trackpad
-  panning, Ctrl/Cmd+wheel zoom, a **Go to year** field, search with highlighted
-  matches, event details, reference links, and a **List view** table.
-- Durable JSON storage under `~/.local/state/stairline`.
+  panning, Ctrl/Cmd+wheel zoom, a **Go to year** field, a minimap overview strip,
+  search with highlighted matches, event details, reference links, undated and
+  outside-range trays, and a **List view** table.
+- Durable JSON storage under `~/.local/state/stairline`, including every LLM
+  call's model, parameters, prompt, raw output, timings, tokens and cost.
 - A settings screen for the gather/create models, effort, temperature, token
   limits, timeouts, size limits, prompt overrides and theme.
-- An LLM metadata screen showing each call's model, parameters, prompt, raw
-  output, timings, tokens and cost.
+- A demo mode that uses a fixed model, a temporary state directory and no key:
+  `stairline --demo`.
 - Light and dark themes, a responsive phone layout, and a strict local-only
   server.
 
-Not yet wired:
+Known gaps:
 
-- The requirements-gathering chat and OpenRouter client.
-- Generation jobs, the review-before-save step and the save flow.
-- A minimap/overview strip and dedicated undated/outside trays; those events are
-  counted in the summary and listed in the table.
-- `stairline --demo`.
-
-The schema, event details and list already carry event references; the create
-prompt will require one per event, and the review screen will warn when one is
-missing.
+- The in-memory gather sessions and generation jobs live for six hours and are
+  lost when the server restarts. Unsaved drafts and uncompleted jobs do not
+  survive a restart.
+- A retry after a malformed answer is limited to one automatic attempt for
+  transport errors, 5xx and malformed JSON. Schema-invalid output fails with a
+  readable error rather than being silently repaired.
+- Deleting a timeline is permanent after confirmation; there is no trash.
 
 `REQUIREMENTS.md` is the source of truth for what the app must do.
 
@@ -59,6 +71,16 @@ stairline
 page. It binds loopback only; there is no authentication, so it is not a LAN
 service.
 
+To try the app without a key or a network request:
+
+```sh
+stairline --demo
+```
+
+Demo mode uses a fixed, human-checked timeline and a fake model. Both the
+settings and the timelines live in a temporary directory that is deleted when
+the server stops, so it cannot touch real state.
+
 Useful environment variables:
 
 | Variable | Meaning |
@@ -69,10 +91,27 @@ Useful environment variables:
 | `STAIRLINE_NO_BROWSER=1` | Do not open a browser. |
 | `STAIRLINE_CONFIG_DIR` | Settings directory override. |
 | `STAIRLINE_STATE_DIR` | Timeline state directory override. |
+| `STAIRLINE_DEMO=1` | The same demo mode the `--demo` flag sets. |
 
 The first run creates `~/.config/stairline/settings.json` and the state
 directory. Open **Settings** to enter the OpenRouter model slugs and parameters;
-there is deliberately no default model.
+there is deliberately no default model. Creation is blocked until both model
+slugs and the key are present.
+
+## Creating a timeline
+
+1. Choose **New timeline** and write a name and a short description.
+2. The assistant reads the brief and suggests a clearer name, wording and
+   timebounds. Answer its questions, or edit the details yourself.
+3. Confirm with **Use these details** or **Skip questions**. Timebounds are
+   fixed once confirmed.
+4. The create model drafts the tracks and events. You can cancel while it runs.
+5. Review the preview, the event table and the warnings. Change the name or
+   description if needed, then **Save timeline**. Nothing is written before
+   that.
+
+After saving, timeline content is view-only; change the name or description from
+the list. To revise the events, create a new timeline.
 
 ## Using the viewer
 
@@ -85,6 +124,10 @@ Open a timeline from the list to see its canvas.
   pointer; `+`/`-` zoom around the selection or the centre.
 - Search matches event titles, descriptions, track names, tags and dates. Results
   are listed; Enter or **Next** cycles through them. Escape clears the search.
+- The thin overview strip under the search box shows the whole range and the
+  visible window; click or drag it to move. Undated events and events outside
+  the confirmed timebounds are listed in trays below the canvas, never clamped
+  onto the axis.
 - Click an event for its date, certainty, description, reference link (or
   **No reference**) and importance. Click a group header in the canvas
   (BAROQUE, CLASSICAL, …) to collapse or expand that group.
@@ -108,30 +151,53 @@ Open a timeline from the list to see its canvas.
 ## Tests
 
 ```sh
-.venv/bin/pytest -q        # backend: 37 tests, no real API calls
-node --test test/*.test.js # pure frontend tests and source checks (22)
+.venv/bin/pytest -q             # backend: 54 tests, no real API calls
+node --test test/*.test.js      # pure frontend tests and source checks (22)
+node tools/browser-check.mjs    # headless Chrome demo walkthrough (no key)
 ```
 
-The backend tests isolate the config/state directories and mock nothing paid;
-the OpenRouter client is not wired yet.
+The backend tests isolate the config/state directories. The OpenRouter calls are
+mocked with `httpx.MockTransport`; no test touches the paid API. The browser check
+starts `stairline --demo` and Chrome, walks the list → create → review → save →
+viewer → metadata path, and fails on a console error or an assertion.
+
+To measure a real model before choosing one, run the same gather and create
+code path with the key in the environment:
+
+```sh
+OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
+  --gather-model vendor/model --create-model vendor/model --effort low
+```
+
+It prints wall time, tokens, cost, warnings and the event count, and writes
+nothing to your normal state. Record the numbers before recommending a model.
+The metadata screen records the model, prompt, raw output, timings, tokens and
+cost of every call made through the app.
 
 ## Project layout
 
 | Path | What it is |
 | --- | --- |
 | `REQUIREMENTS.md` | Scope, in priority order. |
-| `stairline` | Launcher: checks the venv, guards the port, opens the browser. |
+| `stairline` | Launcher: checks the venv, guards the port, opens the browser, sets up demo mode. |
 | `install.sh` | Creates `.venv`, installs dependencies, links `~/bin/stairline`, seeds settings. |
-| `server.py` | FastAPI app, routes, security headers, static serving. |
-| `config.py` | XDG paths, settings load/save, environment key. |
-| `models.py` | Pydantic models for settings, timeline storage and requests. |
+| `server.py` | FastAPI app, routes, security headers, static serving, gather/job/save routes. |
+| `config.py` | XDG paths, settings load/save, environment key, demo switch. |
+| `models.py` | Pydantic models for settings, timeline storage, requests and the HTTP boundary. |
 | `dates.py` | Historical dates: signed years, no year 0, precision/certainty, BCE/CE. |
 | `storage.py` | Atomic timeline directories. |
+| `jobs.py` | In-memory gather sessions and generation jobs with a TTL. |
+| `llm.py` | OpenRouter client, reply parsing, normalisation, usage and cost records. |
+| `prompts.py` | Gather/create system prompts and the shared prose style guide. |
+| `demo.py` | The fixed demo timeline and fake model used by `--demo`. |
 | `index.html`, `app.js`, `styles.css`, `js/` | The vanilla front end; no build step. |
+| `js/screens/create.js` | Gather chat, editable draft, generation progress and review/save. |
 | `js/date-model.js`, `js/timeline-model.js` | Pure historical-date and timeline helpers. |
 | `js/viewer/` | Pure geometry, ticks, layout, search and table modules; `render.js` draws the canvas. |
 | `tests/` | pytest. |
 | `test/` | Node tests for pure frontend modules and source-level checks. |
+| `tools/browser-check.mjs` | Headless Chrome walkthrough against demo mode. |
+| `tools/live-check.py` | One real, paid run for measuring a model; never used by tests. |
 | `icons/` | The Strata icon source, rasters and the retained proposal gallery. |
 | `tools/make-icons.sh` | Regenerates the icon set from `icons/icon.svg`. |
 

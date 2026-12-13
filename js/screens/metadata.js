@@ -61,6 +61,18 @@ function callDetails(call, index) {
     kv([
       ["Attempt", call.attempt],
       ["Endpoint", call.endpoint],
+      ["Model", request.model],
+      [
+        "Effort",
+        request.parameters && request.parameters.reasoning
+          ? request.parameters.reasoning.effort
+          : "",
+      ],
+      [
+        "Temperature",
+        request.parameters ? request.parameters.temperature : "",
+      ],
+      ["Max tokens", request.parameters ? request.parameters.max_tokens : ""],
       ["Started", call.started_at ? formatTimestamp(call.started_at) : ""],
       ["Finished", call.finished_at ? formatTimestamp(call.finished_at) : ""],
       ["Provider", response.provider],
