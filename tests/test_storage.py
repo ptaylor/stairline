@@ -16,6 +16,7 @@ def test_save_get_list_and_counts(store, sample_meta, sample_content, sample_llm
     assert saved.counts.events == 2
     assert saved.counts.undated == 0
     assert saved.counts.outside_bounds == 0
+    assert saved.counts.unreferenced == 2
 
     meta, content = store.get(sample_meta.id)
     assert meta.name == sample_meta.name
@@ -112,6 +113,32 @@ def test_unknown_and_out_of_bounds_events_are_counted(store, sample_meta):
     saved = store.save(sample_meta, content)
     assert saved.counts.undated == 1
     assert saved.counts.outside_bounds == 1
+    assert saved.counts.unreferenced == 2
+
+
+def test_referenced_events_are_not_counted_as_unreferenced(store, sample_meta):
+    content = TimelineContent.model_validate(
+        {
+            "tracks": [{"id": "t1", "name": "A", "color": "gold"}],
+            "events": [
+                {
+                    "id": "e1",
+                    "track_id": "t1",
+                    "title": "Referenced",
+                    "start": {"year": 1700, "precision": "year"},
+                    "source": {"label": "Wikipedia", "url": "https://example.com/a"},
+                },
+                {
+                    "id": "e2",
+                    "track_id": "t1",
+                    "title": "Unreferenced",
+                    "start": {"year": 1701, "precision": "year"},
+                },
+            ],
+        }
+    )
+    saved = store.save(sample_meta, content)
+    assert saved.counts.unreferenced == 1
 
 
 def test_missing_llm_file_is_an_empty_history(store, sample_meta, sample_content):

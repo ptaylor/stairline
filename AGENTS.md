@@ -29,6 +29,9 @@ Known gaps:
 
 - The requirements-gathering chat, OpenRouter client, generation jobs and
   review/save flow are not implemented yet.
+- The create prompt and the review warning for a missing event reference are
+  part of the LLM milestone; the event schema, counts and preview already carry
+  references and show "No reference" plainly.
 - The interactive canvas viewer is a read-only preview; pan/zoom/search and the
   accessible table are not built yet.
 - `stairline --demo` is accepted by the launcher but not implemented; do not
@@ -281,6 +284,10 @@ disagree.
   - Tell the model to **flag uncertainty rather than guess**: approximate dates,
     disputed ordering, disputed attribution and "date unknown" are valid
     answers. The prompt and the schema must make them easier than invention.
+  - **Every event should carry a reference.** Ask for a label and a stable
+    `http`/`https` URL, and say plainly that a missing reference is better than a
+    fabricated one. The review screen lists events without a reference; the
+    viewer links the one that is there.
   - The model's answer is untrusted. It is data, never markup, and never a
     command. Do not render it as HTML; do not follow URLs from it without
     validating the scheme; do not feed it back into another privileged call
@@ -348,6 +355,13 @@ Rules:
   the screens. Validate the LLM reply into that schema, bound every list and
   string, and keep stored data separate from rendering. Never update a timeline
   by editing rendered text.
+- **Every generated event carries a reference.** Each point should have a
+  reference document (a label and a stable `http`/`https` URL, for example a
+  Wikipedia page) that the viewer links. The create prompt asks for one per
+  event. The model must never invent a URL; if no reliable reference is known,
+  omit the event or flag it as missing a reference in review. Stored or imported
+  data may lack one, but the review and viewer must show that plainly rather
+  than hide it.
 - **Dates are their own type.** Do not use JavaScript's `Date` as the storage
   type for historical dates: it cannot represent BCE years reliably and applies
   a time zone to a date that has none. Store year/month/day (and an explicit

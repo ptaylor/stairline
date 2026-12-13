@@ -112,7 +112,10 @@ def _read_json(path: Path) -> dict:
 def counts_for(content: TimelineContent, bounds: Bounds) -> Counts:
     undated = 0
     outside = 0
+    unreferenced = 0
     for event in content.events:
+        if event.source is None:
+            unreferenced += 1
         if event.start is None or event.start.precision == "unknown":
             undated += 1
             continue
@@ -128,6 +131,7 @@ def counts_for(content: TimelineContent, bounds: Bounds) -> Counts:
         events=len(content.events),
         undated=undated,
         outside_bounds=outside,
+        unreferenced=unreferenced,
     )
 
 

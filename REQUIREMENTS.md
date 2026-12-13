@@ -40,6 +40,7 @@ Timeline creation is done using LLM models in two phases:
   * The information retireved from the LLM must be in a standard format so all timeouts can be rendered easily.   Use a schema if necessary
   * A timeline can be a single line or multiple overlapping lines depending on the requirements.
   * Timelnies should consist of notable items and events.  For example a Classiscal composer timeline would have a line for each Composer and notable events would be important Compositions and other events like moving to a different country.
+3. References.  Each point in a timeline should have a reference doc (e.g. Wikipedia) which can be linked when viewing the timeline.
 
 
 ## Timeline Viewing

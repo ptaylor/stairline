@@ -26,7 +26,8 @@ Working now:
   limits, timeouts, size limits, prompt overrides and theme.
 - An LLM metadata screen showing each call's model, parameters, prompt, raw
   output, timings, tokens and cost.
-- A read-only preview of a stored timeline's tracks and events.
+- A read-only preview of a stored timeline's tracks and events, with a reference
+  link when one is present and a clear "No reference" when it is not.
 - Light and dark themes, a responsive phone layout, and a strict local-only
   server.
 
@@ -36,6 +37,9 @@ Not yet wired:
 - Generation jobs, the review-before-save step and the save flow.
 - The interactive canvas viewer (pan, zoom, search, table view).
 - `stairline --demo`.
+
+The schema and preview already carry event references; the create prompt will
+require one per event, and the review screen will warn when one is missing.
 
 `REQUIREMENTS.md` is the source of truth for what the app must do.
 
@@ -70,6 +74,8 @@ there is deliberately no default model.
 
 - Timelines live in `~/.local/state/stairline/timelines/<id>/` as `meta.json`,
   `content.json` and `llm.json`. They are ordinary files; back up that folder.
+- Event references are stored as a label and URL. Only `http`/`https` links are
+  rendered; the server never fetches them.
 - Settings live in `~/.config/stairline/settings.json` and contain no key.
 - The OpenRouter key is read only by the local server. It is never written to
   settings, returned by an API, logged, or put in a URL.
@@ -81,7 +87,7 @@ there is deliberately no default model.
 ## Tests
 
 ```sh
-.venv/bin/pytest -q        # backend: 36 tests, no real API calls
+.venv/bin/pytest -q        # backend: 37 tests, no real API calls
 node --test test/*.test.js  # frontend source checks
 ```
 

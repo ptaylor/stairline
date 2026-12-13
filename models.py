@@ -114,6 +114,7 @@ class Event(BaseModel):
     start: HistoricalDate | None = None
     end: HistoricalDate | None = None
     importance: int = Field(default=3, ge=1, le=5)
+    # Generated timelines should carry a reference here; stored/legacy data may not.
     source: Source | None = None
     tags: list[str] = Field(default_factory=list, max_length=6)
 
@@ -160,6 +161,7 @@ class Counts(BaseModel):
     events: int = Field(default=0, ge=0)
     undated: int = Field(default=0, ge=0)
     outside_bounds: int = Field(default=0, ge=0)
+    unreferenced: int = Field(default=0, ge=0)
 
 
 class TimelineContent(BaseModel):

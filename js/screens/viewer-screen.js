@@ -38,6 +38,8 @@ function eventItem(event) {
         text: event.source.label || "Source",
       }),
     );
+  } else {
+    item.append(el("span", { class: "preview-unreferenced", text: "No reference" }));
   }
   return item;
 }
