@@ -22,6 +22,7 @@ from pydantic import (
 )
 
 from dates import HistoricalDate, date_range, validate_bounds
+from model_catalogue import DEFAULT_CREATE_MODEL, DEFAULT_GATHER_MODEL
 
 NonEmptyName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 NonEmptyDescription = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
@@ -312,12 +313,14 @@ class PhaseSettings(BaseModel):
 
 
 class GatherSettings(PhaseSettings):
+    model: str = Field(default=DEFAULT_GATHER_MODEL, max_length=200)
     max_tokens: int = Field(default=2000, ge=100, le=20_000)
     timeout_seconds: int = Field(default=45, ge=5, le=90)
 
 
 class CreateSettings(PhaseSettings):
-    max_tokens: int = Field(default=24_000, ge=100, le=100_000)
+    model: str = Field(default=DEFAULT_CREATE_MODEL, max_length=200)
+    max_tokens: int = Field(default=48_000, ge=100, le=100_000)
     timeout_seconds: int = Field(default=300, ge=5, le=600)
 
 

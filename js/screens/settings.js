@@ -1,4 +1,4 @@
-import { getSettings, saveSettings } from "../api.js";
+import { getModels, getSettings, saveSettings } from "../api.js";
 import { applyTheme, readTheme } from "../theme.js";
 import { clear, el, errorMessage, toast } from "../ui.js";
 
@@ -41,11 +41,126 @@ function selectInput(name, value, choices) {
   return node;
 }
 
-function phaseSection(title, prefix, phase, inputs) {
-  const model = textInput(`${prefix}.model`, phase.model, {
+const PROVIDER_NAMES = {
+  "aion-labs": "Aion Labs",
+  amazon: "Amazon",
+  anthropic: "Anthropic",
+  baidu: "Baidu",
+  cohere: "Cohere",
+  deepseek: "DeepSeek",
+  google: "Google",
+  inclusionai: "InclusionAI",
+  meta: "Meta",
+  minimax: "MiniMax",
+  mistralai: "Mistral AI",
+  moonshotai: "MoonshotAI",
+  nvidia: "NVIDIA",
+  openai: "OpenAI",
+  openrouter: "OpenRouter",
+  perplexity: "Perplexity",
+  qwen: "Qwen",
+  recursive: "Recursive",
+  stepfun: "StepFun",
+  tencent: "Tencent",
+  "thinkingmachines": "Thinking Machines",
+  "x-ai": "xAI",
+  xiaomi: "Xiaomi",
+  "z-ai": "Z.ai",
+};
+
+function providerName(provider) {
+  return PROVIDER_NAMES[provider] || provider;
+}
+
+function modelPicker(prefix, phase, catalogue, inputs) {
+  const input = textInput(`${prefix}.model`, phase.model, {
     placeholder: "vendor/model-slug",
     maxlength: 200,
+    "aria-label": `${prefix} model slug`,
   });
+  const select = el("select", {
+    class: "model-select",
+    "aria-label": `Choose a ${prefix} model from the catalogue`,
+  });
+  select.append(
+    el("option", { value: "__custom__", text: "Custom / new model slug…" }),
+  );
+  const recommended = (catalogue && catalogue.recommended && catalogue.recommended[prefix]) || [];
+  if (recommended.length) {
+    const group = el("optgroup", { label: `Recommended for ${prefix}` });
+    for (const model of recommended) {
+      group.append(
+        el("option", {
+          value: model.id,
+          text: `${model.name} (${model.role || "recommended"})`,
+          title: model.id,
+        }),
+      );
+    }
+    select.append(group);
+  }
+  const recommendedIds = new Set(recommended.map((model) => model.id));
+  const models = Array.isArray(catalogue && catalogue.models) ? catalogue.models : [];
+  const byProvider = new Map();
+  const variants = { batch: [], free: [], alias: [] };
+  for (const model of models) {
+    if (recommendedIds.has(model.id)) continue;
+    if (model.variant && model.variant !== "base") {
+      if (variants[model.variant]) variants[model.variant].push(model);
+      continue;
+    }
+    const group = providerName(model.provider);
+    if (!byProvider.has(group)) byProvider.set(group, []);
+    byProvider.get(group).push(model);
+  }
+  for (const provider of [...byProvider.keys()].sort((a, b) => a.localeCompare(b))) {
+    const group = el("optgroup", { label: provider });
+    for (const model of byProvider.get(provider).sort((a, b) => a.name.localeCompare(b.name))) {
+      group.append(el("option", { value: model.id, text: model.name, title: model.id }));
+    }
+    select.append(group);
+  }
+  const variantLabels = {
+    batch: "Batch variants (not interactive)",
+    free: "Free variants (rate limited)",
+    alias: "Latest aliases (unpinned)",
+  };
+  for (const key of ["batch", "free", "alias"]) {
+    if (!variants[key].length) continue;
+    const group = el("optgroup", { label: variantLabels[key] });
+    for (const model of variants[key].sort((a, b) => a.name.localeCompare(b.name))) {
+      group.append(el("option", { value: model.id, text: model.name, title: model.id }));
+    }
+    select.append(group);
+  }
+
+  const syncSelect = () => {
+    const known = [...select.options].some((option) => option.value === input.value);
+    select.value = known ? input.value : "__custom__";
+  };
+  select.addEventListener("change", () => {
+    if (select.value === "__custom__") {
+      input.focus();
+      return;
+    }
+    input.value = select.value;
+  });
+  input.addEventListener("input", syncSelect);
+  syncSelect();
+  inputs[`${prefix}.model`] = input;
+  return el(
+    "div",
+    { class: "field" },
+    el("span", { text: "Model" }),
+    el("div", { class: "model-picker" }, select, input),
+    el("span", {
+      class: "field-hint",
+      text: "Pick a recommendation, any catalogue model, or Custom to type a slug for a model added later.",
+    }),
+  );
+}
+
+function phaseSection(title, prefix, phase, inputs, catalogue) {
   const effort = selectInput(`${prefix}.effort`, phase.effort, [
     ["", "Model default"],
     ["none", "None"],
@@ -69,7 +184,6 @@ function phaseSection(title, prefix, phase, inputs) {
     max: prefix === "gather" ? 90 : 600,
     step: 5,
   });
-  inputs[`${prefix}.model`] = model;
   inputs[`${prefix}.effort`] = effort;
   inputs[`${prefix}.temperature`] = temperature;
   inputs[`${prefix}.max_tokens`] = maxTokens;
@@ -79,7 +193,7 @@ function phaseSection(title, prefix, phase, inputs) {
     "fieldset",
     { class: "settings-group" },
     el("legend", { text: title }),
-    field("Model", model, "OpenRouter slug. Empty means this phase is not configured."),
+    modelPicker(prefix, phase, catalogue, inputs),
     field("Effort", effort, "Passed as OpenRouter's reasoning effort when set."),
     el(
       "div",
@@ -178,7 +292,9 @@ function statusCard(data) {
     : "OPENROUTER_API_KEY is not set. Set it in the shell or in .env; the app never stores it.";
   const configured = data.configured
     ? "Ready to create timelines."
-    : "Set a gather model, a create model and the key before creating a timeline.";
+    : data.key_configured
+      ? "Set both model slugs before creating a timeline."
+      : "Set OPENROUTER_API_KEY before creating a timeline. The recommended models are already selected.";
   return el(
     "div",
     { class: `status-card ${data.configured ? "ok" : "warn"}` },
@@ -228,7 +344,7 @@ function payloadFrom(inputs) {
   };
 }
 
-function formFor(data, root) {
+function formFor(data, root, catalogue) {
   const inputs = {};
   const error = el("p", { class: "form-error", role: "alert", hidden: true });
   const save = el("button", {
@@ -258,8 +374,8 @@ function formFor(data, root) {
       }),
       ".",
     ]),
-    phaseSection("Gather", "gather", data.settings.gather, inputs),
-    phaseSection("Create", "create", data.settings.create, inputs),
+    phaseSection("Gather", "gather", data.settings.gather, inputs, catalogue),
+    phaseSection("Create", "create", data.settings.create, inputs, catalogue),
     limitsSection(data.settings.limits, inputs),
     promptsSection(data.settings.prompts, inputs),
     field("Theme", theme, "Remembered in this browser, not on the server."),
@@ -276,7 +392,7 @@ function formFor(data, root) {
       const saved = await saveSettings(payload);
       toast("Settings saved.");
       clear(root);
-      root.append(settingsScreen(saved, root));
+      root.append(settingsScreen(saved, root, catalogue));
     } catch (err) {
       error.textContent = errorMessage(err);
       error.hidden = false;
@@ -287,7 +403,7 @@ function formFor(data, root) {
   return form;
 }
 
-function settingsScreen(data, root) {
+function settingsScreen(data, root, catalogue) {
   return el(
     "section",
     { class: "settings-screen" },
@@ -302,7 +418,7 @@ function settingsScreen(data, root) {
       ),
       el("a", { class: "btn", href: "#/", text: "Back to timelines" }),
     ),
-    formFor(data, root),
+    formFor(data, root, catalogue),
   );
 }
 
@@ -311,9 +427,12 @@ export async function renderSettings(root) {
   const loading = el("p", { class: "loading", text: "Loading settings…" });
   root.append(loading);
   try {
-    const data = await getSettings();
+    const [data, catalogue] = await Promise.all([
+      getSettings(),
+      getModels().catch(() => null),
+    ]);
     clear(root);
-    root.append(settingsScreen(data, root));
+    root.append(settingsScreen(data, root, catalogue));
   } catch (error) {
     clear(root);
     root.append(

@@ -53,6 +53,10 @@ export function getHealth() {
   return request("/api/health");
 }
 
+export function getModels() {
+  return request("/api/models");
+}
+
 export function listTimelines({ sort = "updated", q = "" } = {}) {
   const params = new URLSearchParams({ sort });
   if (q) params.set("q", q);

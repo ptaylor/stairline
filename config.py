@@ -15,6 +15,7 @@ import tempfile
 from pathlib import Path
 
 from models import Settings
+from model_catalogue import DEFAULT_CREATE_MODEL, DEFAULT_GATHER_MODEL
 
 log = logging.getLogger("stairline.config")
 
@@ -86,6 +87,25 @@ def default_settings() -> Settings:
     return Settings()
 
 
+def _with_default_models(settings: Settings) -> Settings:
+    """Fill a legacy empty model field with the shipped default.
+
+    Older settings files, including the one ``install.sh`` seeded before the
+    recommended models were chosen, can contain an empty slug. Treating that as
+    a request to remain unconfigured would hide the new defaults, so both empty
+    fields are filled. An explicit non-empty slug is never changed.
+    """
+    data = settings.model_dump(mode="json")
+    changed = False
+    if not data["gather"]["model"]:
+        data["gather"]["model"] = DEFAULT_GATHER_MODEL
+        changed = True
+    if not data["create"]["model"]:
+        data["create"]["model"] = DEFAULT_CREATE_MODEL
+        changed = True
+    return Settings.model_validate(data) if changed else settings
+
+
 def load_settings() -> Settings:
     """Read settings.json, falling back to defaults on any problem.
 
@@ -100,7 +120,7 @@ def load_settings() -> Settings:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise ValueError("settings.json must contain an object")
-        return Settings.model_validate(data)
+        return _with_default_models(Settings.model_validate(data))
     except Exception as exc:  # noqa: BLE001 - a broken config is a UI problem
         log.warning("Could not read %s (%s); using defaults", path, exc)
         return default_settings()
@@ -125,6 +145,7 @@ def _write_json_atomic(path: Path, payload: dict) -> None:
 def save_settings(settings: Settings) -> Settings:
     """Validate and atomically persist settings; returns the validated model."""
     validated = Settings.model_validate(settings.model_dump(mode="json"))
+    validated = _with_default_models(validated)
     _write_json_atomic(settings_path(), validated.model_dump(mode="json"))
     return validated
 

@@ -27,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 import config
 from demo import DemoLLMClient, seed_demo_timeline
 from jobs import GatherSession, GenerationJob, JobManager
+from model_catalogue import load_catalogue
 from llm import (
     LLMClient,
     LLMError,
@@ -411,10 +412,16 @@ def health(settings: Settings = Depends(get_settings)) -> HealthResponse:
         version=APP_VERSION,
         configured=config.is_configured(settings),
         key_configured=config.key_configured(),
-        gather_model=settings.gather.model or ("demo" if demo else ""),
-        create_model=settings.create.model or ("demo" if demo else ""),
+        gather_model="demo" if demo else settings.gather.model,
+        create_model="demo" if demo else settings.create.model,
         demo=demo,
     )
+
+
+@app.get("/api/models")
+def model_catalogue() -> dict:
+    """The committed OpenRouter snapshot used by the Settings model picker."""
+    return load_catalogue()
 
 
 @app.get("/api/timelines")

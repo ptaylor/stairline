@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import config
+from model_catalogue import DEFAULT_CREATE_MODEL, DEFAULT_GATHER_MODEL
 from models import Settings
 
 
@@ -23,9 +24,9 @@ def test_xdg_paths_and_explicit_overrides(tmp_path, monkeypatch):
 
 def test_missing_settings_use_defaults():
     settings = config.load_settings()
-    assert settings.gather.model == ""
-    assert settings.create.model == ""
-    assert settings.models_configured is False
+    assert settings.gather.model == DEFAULT_GATHER_MODEL
+    assert settings.create.model == DEFAULT_CREATE_MODEL
+    assert settings.models_configured is True
     assert config.is_configured(settings) is False
 
 
@@ -53,17 +54,35 @@ def test_seed_settings_is_idempotent():
     first = config.settings_path().read_text()
     assert config.seed_settings() is False
     assert config.settings_path().read_text() == first
-    assert json.loads(first)["gather"]["model"] == ""
+    assert json.loads(first)["gather"]["model"] == DEFAULT_GATHER_MODEL
+    assert json.loads(first)["create"]["model"] == DEFAULT_CREATE_MODEL
 
 
 def test_malformed_settings_fall_back_to_defaults():
     config.settings_path().parent.mkdir(parents=True, exist_ok=True)
     config.settings_path().write_text("{ this is not json", encoding="utf-8")
     settings = config.load_settings()
-    assert settings.gather.model == ""
-    assert settings.create.model == ""
+    assert settings.gather.model == DEFAULT_GATHER_MODEL
+    assert settings.create.model == DEFAULT_CREATE_MODEL
     # The broken file is left on disk for the user to repair.
     assert config.settings_path().read_text() == "{ this is not json"
+
+
+def test_empty_legacy_models_are_filled_with_defaults():
+    config.settings_path().parent.mkdir(parents=True, exist_ok=True)
+    config.settings_path().write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "gather": {"model": ""},
+                "create": {"model": ""},
+            }
+        ),
+        encoding="utf-8",
+    )
+    settings = config.load_settings()
+    assert settings.gather.model == DEFAULT_GATHER_MODEL
+    assert settings.create.model == DEFAULT_CREATE_MODEL
 
 
 def test_api_key_is_environment_only(monkeypatch):
