@@ -34,22 +34,55 @@ function kv(rows) {
   return list;
 }
 
+function formatDuration(value) {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  if (seconds === 0) return "0s";
+  if (seconds < 1) return `${Math.round(seconds * 1000)}ms`;
+  if (seconds < 60) {
+    const fixed = seconds.toFixed(1);
+    return `${fixed.endsWith(".0") ? fixed.slice(0, -2) : fixed}s`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds % 60);
+  return `${minutes}m ${rest}s`;
+}
+
+function callsElapsed(calls) {
+  const starts = calls
+    .map((call) => Date.parse(call.started_at))
+    .filter((value) => Number.isFinite(value));
+  const ends = calls
+    .map((call) => Date.parse(call.finished_at))
+    .filter((value) => Number.isFinite(value));
+  if (starts.length && ends.length) {
+    const wall = (Math.max(...ends) - Math.min(...starts)) / 1000;
+    if (Number.isFinite(wall) && wall >= 0) return formatDuration(wall);
+  }
+  const total = calls.reduce((sum, call) => {
+    const value = Number(call.duration_seconds);
+    return sum + (Number.isFinite(value) && value > 0 ? value : 0);
+  }, 0);
+  return total > 0 ? formatDuration(total) : "";
+}
+
 function callDetails(call, index) {
   const phase = call.phase || "call";
   const status = call.status || (call.error ? "error" : "ok");
   const model = (call.request && call.request.model) || call.model || "unknown model";
   const duration =
     call.duration_seconds !== undefined && call.duration_seconds !== null
-      ? `${call.duration_seconds}s`
+      ? formatDuration(call.duration_seconds)
       : "";
 
   const summary = el(
     "summary",
     { class: "call-summary" },
+    el("span", { class: "call-chevron", "aria-hidden": "true" }),
     el("span", { class: "call-phase", text: phase }),
     el("span", { class: "call-model", text: model }),
     el("span", { class: `call-status ${status}`, text: status }),
-    duration ? el("span", { class: "call-duration", text: duration }) : null,
+    duration ? el("span", { class: "call-duration", text: `elapsed ${duration}` }) : null,
   );
 
   const body = el("div", { class: "call-body" });
@@ -75,6 +108,7 @@ function callDetails(call, index) {
       ["Max tokens", request.parameters ? request.parameters.max_tokens : ""],
       ["Started", call.started_at ? formatTimestamp(call.started_at) : ""],
       ["Finished", call.finished_at ? formatTimestamp(call.finished_at) : ""],
+      ["Duration", duration],
       ["Provider", response.provider],
       ["Actual model", response.model],
       ["Finish reason", response.finish_reason],
@@ -137,6 +171,7 @@ function metadataScreen(data, timelineId) {
   const meta = data.meta || {};
   const llm = data.llm || {};
   const calls = Array.isArray(llm.calls) ? llm.calls : [];
+  const elapsed = callsElapsed(calls);
 
   return el(
     "section",
@@ -163,6 +198,7 @@ function metadataScreen(data, timelineId) {
       { class: "metadata-summary" },
       el("span", { text: formatBounds(meta.bounds) }),
       el("span", { text: formatCounts(meta.counts) }),
+      elapsed ? el("span", { text: `elapsed ${elapsed}` }) : null,
       el("span", { text: `created ${formatTimestamp(meta.created_at)}` }),
       el("span", { text: `updated ${formatTimestamp(meta.updated_at)}` }),
     ),

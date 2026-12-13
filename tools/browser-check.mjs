@@ -208,7 +208,7 @@ async function main() {
     await page.send("Log.enable");
     await page.viewport(1440, 900);
 
-    await page.waitFor("document.querySelector('.timeline-list')", "the timeline list");
+    await page.waitFor("document.querySelector('.timeline-list .timeline-row')", "the timeline list");
     const listText = await page.evaluate("document.querySelector('.timeline-list').textContent");
     assert.match(listText, /Classical Music Composers/);
     await page.screenshot("list-desktop");
@@ -216,13 +216,13 @@ async function main() {
       features: [{ name: "prefers-color-scheme", value: "light" }],
     });
     await page.send("Page.navigate", { url: `${appUrl}/#/` });
-    await page.waitFor("document.querySelector('.timeline-list')", "the light list");
+    await page.waitFor("document.querySelector('.timeline-list .timeline-row')", "the light list");
     await page.screenshot("list-light");
     await page.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: "dark" }],
     });
     await page.send("Page.navigate", { url: `${appUrl}/#/` });
-    await page.waitFor("document.querySelector('.timeline-list')", "the dark list");
+    await page.waitFor("document.querySelector('.timeline-list .timeline-row')", "the dark list");
 
     await page.evaluate('location.hash = "#/new"');
     await page.waitFor("document.querySelector('.create-form')", "the create form");
@@ -268,6 +268,32 @@ async function main() {
       /visible event/,
     );
     await page.screenshot("viewer-desktop");
+    await page.evaluate(`(() => {
+      const decade = [...document.querySelectorAll('.viewer-preset')].find(
+        (button) => button.textContent === 'Decade',
+      );
+      decade.click();
+    })()`);
+    await sleep(200);
+    assert.ok(
+      (await page.evaluate(
+        "document.querySelector('.viewer-hscroll').scrollWidth > document.querySelector('.viewer-hscroll').clientWidth",
+      )),
+      "zooming makes the horizontal scrollbar usable",
+    );
+    await page.evaluate(`(() => {
+      const bar = document.querySelector('.viewer-hscroll');
+      bar.scrollLeft = bar.scrollWidth - bar.clientWidth;
+      bar.dispatchEvent(new Event('scroll'));
+    })()`);
+    await sleep(200);
+    const scrollStatus = await page.evaluate(
+      "document.querySelector('.viewer-status').textContent",
+    );
+    assert.match(scrollStatus, /18\d\d|179\d|180\d|181\d|182\d/, "scrolling moves the view");
+    await page.screenshot("viewer-scrolled");
+    await page.evaluate(`[...document.querySelectorAll('.viewer-preset')].find((b) => b.textContent === 'Fit').click()`);
+    await sleep(120);
     await page.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: "light" }],
     });
@@ -284,10 +310,20 @@ async function main() {
       (await page.evaluate("document.querySelectorAll('.llm-call').length")) >= 2,
       "the gather and create calls are recorded",
     );
+    assert.ok(
+      (await page.evaluate("document.querySelectorAll('.llm-call .call-chevron').length")) >= 2,
+      "each call has an explicit expansion chevron",
+    );
+    assert.match(
+      await page.evaluate("document.querySelector('.metadata-summary').textContent"),
+      /elapsed/,
+      "the metadata summary shows elapsed time",
+    );
     assert.match(
       await page.evaluate("document.querySelector('.metadata-screen').textContent"),
       /demo/,
     );
+    await page.screenshot("metadata-desktop");
 
     await page.evaluate('location.hash = "#/settings"');
     await page.waitFor("document.querySelector('.settings-form')", "the settings screen");
@@ -295,10 +331,37 @@ async function main() {
       await page.evaluate("document.querySelector('.status-card').textContent"),
       /Demo mode/,
     );
+    assert.equal(
+      await page.evaluate('document.querySelector(\'input[name="gather.model"]\').value'),
+      "anthropic/claude-haiku-5.5",
+      "the gather default is the recommended model",
+    );
+    assert.equal(
+      await page.evaluate('document.querySelector(\'input[name="create.model"]\').value'),
+      "openai/gpt-6.2-sol",
+      "the create default is the recommended model",
+    );
+    assert.ok(
+      (await page.evaluate(
+        "document.querySelector('.settings-group .model-select').options.length",
+      )) > 400,
+      "the model picker contains the full catalogue",
+    );
+    assert.equal(
+      await page.evaluate(`(() => {
+        const select = document.querySelector('.settings-group .model-select');
+        select.value = "meta/muse-ember";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        return document.querySelector('input[name="gather.model"]').value;
+      })()`),
+      "meta/muse-ember",
+      "choosing a catalogue model updates the slug",
+    );
+    await page.screenshot("settings-desktop");
 
     await page.viewport(390, 844, true);
     await page.evaluate('location.hash = "#/"');
-    await page.waitFor("document.querySelector('.timeline-list')", "the mobile list");
+    await page.waitFor("document.querySelector('.timeline-list .timeline-row')", "the mobile list");
     await page.screenshot("list-mobile");
     assert.equal(
       await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"),
