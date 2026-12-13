@@ -40,6 +40,10 @@ Rules:
   20th-century Irish writers, writers born in the 19th century or living into the
   21st are in scope. Use negative years for BCE and never use year 0.
 - If a bound cannot be inferred, set "bounds": null and ask what would settle it.
+- If the subject is a named period or movement, check whether a major adjacent
+  figure falls just outside the conventional boundary (for example Rubens after
+  the Renaissance). Name the trade-off and let the user widen the range rather
+  than silently excluding that figure; the confirmed bounds are still final.
 - Preserve the user's facts. Do not invent dates, works, names or sources.
 - The last user message contains the current draft and the user's latest message.
   You may improve the draft, but the user confirms it before generation.
@@ -76,6 +80,17 @@ Return exactly one JSON object with these keys:
       "importance": 4,
       "source": {"label": "Wikipedia", "url": "https://en.wikipedia.org/wiki/St_Matthew_Passion"},
       "tags": ["composition"]
+    },
+    {
+      "id": "e2",
+      "track_id": "t1",
+      "title": "Dies in Leipzig",
+      "description": "one or two plain-English sentences",
+      "start": {"year": 1750, "month": 7, "day": 28, "precision": "day", "certainty": "exact"},
+      "end": null,
+      "importance": 3,
+      "source": {"label": "Wikipedia", "url": "https://en.wikipedia.org/wiki/Johann_Sebastian_Bach"},
+      "tags": ["death"]
     }
   ]
 }
@@ -97,10 +112,13 @@ Rules:
 - For a war, institution, movement or other dated subject, use its start and end
   when they are meaningful. A theme with no meaningful lifespan may omit them.
 - Events may be points or spans. Include the works that made a person known, not
-  only their first work. Aim for at least three events on each person's line and
-  four to eight for a defining figure. If a defining work is in another form
-  (for example a play or poem by a novelist), include it and label the form in
-  the tags. Do not pad with trivia.
+  only their first work. Aim for three to six events on a notable person's line
+  and **six to twelve for a defining figure**. Do not return two events for a
+  major artist such as Michelangelo: include the major commissions or works and
+  the changes of place, patronage or role that explain the career. If a defining
+  work is in another form (for example a play or poem by a novelist), include it
+  and label the form in the tags. Do not pad with trivia; spend the event budget
+  on the figures the brief is really about.
 - Every event MUST include a source with a stable http or https URL. Do not
   fabricate a URL. If you do not know a reliable reference, omit the event.
 - Dates are objects: {"year": 1727, "month": 3, "day": 21, "precision":

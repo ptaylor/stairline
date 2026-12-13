@@ -678,6 +678,11 @@ def normalise_timeline(
         warnings.append(
             f"{len(sparse)} tracks have fewer than two events; the timeline may be thin."
         )
+    if len(tracks) >= 3 and len(events) < len(tracks) * 2.5:
+        warnings.append(
+            f"The timeline averages {len(events) / len(tracks):.1f} events per track; "
+            "famous figures may be under-filled."
+        )
 
     try:
         content = TimelineContent(

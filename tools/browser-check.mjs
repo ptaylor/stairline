@@ -262,12 +262,43 @@ async function main() {
     await page.screenshot("review-desktop");
     await page.clickText("Save timeline");
     await page.waitFor("document.querySelector('.viewer-screen') && !document.querySelector('.review-screen')", "the saved timeline");
+    try {
+      await page.waitFor(
+        "document.querySelector('.viewer-status')?.textContent.includes('visible event')",
+        "the viewer status",
+      );
+    } catch (error) {
+      console.error("viewer problems:", page.problems);
+      throw error;
+    }
     const savedHash = await page.evaluate("location.hash");
     assert.match(
       await page.evaluate("document.querySelector('.viewer-status').textContent"),
       /visible event/,
     );
     await page.screenshot("viewer-desktop");
+    await page.evaluate(`(() => {
+      const input = document.querySelector('.viewer-search');
+      input.value = 'Bach';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await page.waitFor("document.querySelector('.viewer-result-track')", "a track search result");
+    assert.equal(
+      await page.evaluate("document.querySelector('.viewer-result-track .viewer-result-title').textContent"),
+      "Johann Sebastian Bach",
+      "search lists the matching track",
+    );
+    assert.match(
+      await page.evaluate("document.querySelector('.viewer-status').textContent"),
+      /track match/,
+    );
+    await page.screenshot("viewer-search-track");
+    await page.evaluate(`(() => {
+      const input = document.querySelector('.viewer-search');
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(200);
     await page.evaluate(`(() => {
       const decade = [...document.querySelectorAll('.viewer-preset')].find(
         (button) => button.textContent === 'Decade',
@@ -294,6 +325,31 @@ async function main() {
     await page.screenshot("viewer-scrolled");
     await page.evaluate(`[...document.querySelectorAll('.viewer-preset')].find((b) => b.textContent === 'Fit').click()`);
     await sleep(120);
+    const trackPoint = await page.evaluate(`(() => {
+      const stage = document.querySelector('.viewer-stage').getBoundingClientRect();
+      return { x: stage.x + stage.width * 0.16, y: stage.y + 58 };
+    })()`);
+    await page.send("Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x: trackPoint.x,
+      y: trackPoint.y,
+      button: "left",
+      clickCount: 1,
+    });
+    await page.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: trackPoint.x,
+      y: trackPoint.y,
+      button: "left",
+      clickCount: 1,
+    });
+    await sleep(250);
+    assert.equal(
+      await page.evaluate("document.querySelector('.viewer-details h2')?.textContent"),
+      "Johann Sebastian Bach",
+      "clicking a track selects and expands it",
+    );
+    await page.screenshot("viewer-track-selected");
     await page.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: "light" }],
     });

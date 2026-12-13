@@ -150,12 +150,16 @@ Open a timeline from the list to see its canvas.
 - **Fit / Century / Decade / Year** set the visible window. **Go to year** accepts
   `1789`, `384 BCE`, `c. 1789`, `1780s` or `18th century`. The viewer uses the
   full window width; when the view is zoomed in, the horizontal scrollbar (or
-  drag, trackpad or arrow keys) moves left and right.
+  drag, trackpad or arrow keys) moves left and right. The view keeps a small
+  margin beyond the confirmed bounds so labels at the first and last dates are
+  not squashed against the edge.
 - Drag horizontally, use a trackpad, or press the left/right arrow keys to pan.
   Up/down or the scrollbar moves between tracks. Ctrl/Cmd+wheel zooms around the
   pointer; `+`/`-` zoom around the selection or the centre.
-- Search matches event titles, descriptions, track names, tags and dates. Results
-  are listed; Enter or **Next** cycles through them. Escape clears the search.
+- Search matches event titles, descriptions, track names, tags and dates. A
+  matching track is listed as a track result, with its line highlighted; track
+  results are listed before event results. Enter or **Next** cycles event
+  results, Escape clears the search.
 - The thin overview strip under the search box shows the whole range and the
   visible window; click or drag it to move. Undated events and events outside
   the confirmed timebounds are listed in trays below the canvas, never clamped
@@ -163,6 +167,9 @@ Open a timeline from the list to see its canvas.
 - Tracks are packed into rows: when one lifespan ends, another can begin in the
   same row. Each track's name sits at the start of its own line, so the canvas
   has no permanent left-hand track list and uses the full width.
+- Click a track's line or name to highlight it and expand its row. Every event on
+  that track gets a label above or below the line, with an angled leader line
+  back to the event; click it again or press Escape to collapse.
 - Click an event for its date, certainty, description, reference link (or
   **No reference**) and importance.
 - **List view** is the accessible, text-only table of events, with a reference
@@ -186,7 +193,7 @@ Open a timeline from the list to see its canvas.
 
 ```sh
 .venv/bin/pytest -q             # backend: 59 tests, no real API calls
-node --test test/*.test.js      # pure frontend tests and source checks (22)
+node --test test/*.test.js      # pure frontend tests and source checks (24)
 node tools/browser-check.mjs    # headless Chrome demo walkthrough (no key)
 ```
 

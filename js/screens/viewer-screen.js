@@ -14,7 +14,7 @@ import {
 } from "../viewer/geometry.js";
 import { hitTest, layoutViewer } from "../viewer/layout.js";
 import { drawViewer, resolveColors } from "../viewer/render.js";
-import { searchEvents } from "../viewer/search.js";
+import { searchEvents, searchTracks } from "../viewer/search.js";
 import { renderTable } from "../viewer/table.js";
 import {
   clear,
@@ -102,15 +102,50 @@ function detailsFor(event) {
   );
 }
 
+function detailsForTrack(track, prepared) {
+  const events = prepared.eventsByTrack.get(track.id) || [];
+  const start = track.start ? formatDate(track.start) : "no start date";
+  const end = track.end ? formatDate(track.end) : "no end date";
+  return el(
+    "div",
+    { class: "viewer-details-inner" },
+    el(
+      "div",
+      { class: "viewer-details-head" },
+      el("h2", { text: track.name }),
+      el("button", {
+        class: "btn btn-quiet",
+        type: "button",
+        text: "Close",
+        onclick: (click) => click.target.closest(".viewer-details").hidden = true,
+      }),
+    ),
+    el("p", {
+      class: "viewer-details-meta",
+      text: `${start} – ${end} · ${events.length} ${events.length === 1 ? "event" : "events"}`,
+    }),
+    track.description ? el("p", { text: track.description }) : null,
+    el("p", {
+      class: "field-hint",
+      text: "The row is expanded so every event on this track has a label with a leader line.",
+    }),
+  );
+}
+
 export function mountViewer(data, timelineId, root, options = {}) {
   const prepared = prepareTimeline(data);
+  const dataBounds = prepared.bounds;
+  const pad = Math.max(0.5, (dataBounds[1] - dataBounds[0]) * 0.06);
+  const viewBounds = [dataBounds[0] - pad, dataBounds[1] + pad];
   const embedded = Boolean(options.embedded);
   const eventByKey = new Map(prepared.events.map((event) => [event.key, event]));
-  let view = fitView(prepared.bounds);
+  let view = fitView(viewBounds);
   let selectedKey = null;
+  let selectedTrackKey = null;
   let hoverKey = null;
   let query = "";
   let matches = [];
+  let trackMatches = [];
   let matchIndex = 0;
   let currentLayout = null;
   let raf = 0;
@@ -288,7 +323,12 @@ export function mountViewer(data, timelineId, root, options = {}) {
         `${layout.visibleEventCount} visible ${layout.visibleEventCount === 1 ? "event" : "events"}`,
       );
     }
-    if (query) parts.push(`${matches.length} ${matches.length === 1 ? "match" : "matches"}`);
+    if (query) {
+      parts.push(
+        `${trackMatches.length} track ${trackMatches.length === 1 ? "match" : "matches"}`,
+        `${matches.length} event ${matches.length === 1 ? "match" : "matches"}`,
+      );
+    }
     if (prepared.undated.length) parts.push(`${prepared.undated.length} undated`);
     if (prepared.outside.length) parts.push(`${prepared.outside.length} outside range`);
     const selected = selectedEvent();
@@ -299,7 +339,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
   function syncHScroll() {
     if (!section.isConnected) return;
     const width = Math.max(1, hscroll.clientWidth);
-    const total = Math.max(1e-9, prepared.bounds[1] - prepared.bounds[0]);
+    const total = Math.max(1e-9, viewBounds[1] - viewBounds[0]);
     const visible = Math.max(1e-9, span(view));
     const ratio = total / visible;
     const contentWidth = Math.max(width, Math.min(width * ratio, 2_000_000));
@@ -307,7 +347,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     const max = Math.max(0, contentWidth - width);
     hscroll.classList.toggle("is-idle", max <= 0.5);
     const travel = Math.max(0, total - visible);
-    const target = travel > 0 ? ((view.start - prepared.bounds[0]) / travel) * max : 0;
+    const target = travel > 0 ? ((view.start - viewBounds[0]) / travel) * max : 0;
     if (Math.abs(hscroll.scrollLeft - target) > 1) {
       scrollExpected = target;
       hscroll.scrollLeft = target;
@@ -330,7 +370,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     miniCtx.fillStyle = colors.bgSoft;
     miniCtx.fillRect(0, 0, width, height);
 
-    const bounds = prepared.bounds;
+    const bounds = viewBounds;
     const total = Math.max(1e-9, bounds[1] - bounds[0]);
     const buckets = Math.max(1, Math.floor(width / 3));
     const density = new Array(buckets).fill(0);
@@ -390,8 +430,10 @@ export function mountViewer(data, timelineId, root, options = {}) {
       laneHeight,
       scrollTop: scroller.scrollTop,
       selectedKey,
+      selectedTrackKey,
       hoverKey,
       searchKeys: new Set(matches.map((event) => event.key)),
+      searchTrackKeys: new Set(trackMatches.map((track) => track.id)),
       maxLabels: width < 640 ? 40 : 120,
     });
     currentLayout = layout;
@@ -430,12 +472,13 @@ export function mountViewer(data, timelineId, root, options = {}) {
   function selectEvent(event, { center = true } = {}) {
     if (!event) return;
     selectedKey = event.key;
+    selectedTrackKey = event.track ? event.track.id : null;
     if (center && event.nominal !== null && event.nominal !== undefined) {
       if (event.undated || event.outside || event.nominal < view.start || event.nominal > view.end) {
         const size = Math.max(10, Math.min(span(view), 40));
         view = clampView(
           { start: event.nominal - size / 2, end: event.nominal + size / 2 },
-          prepared.bounds,
+          viewBounds,
           0.5,
         );
       }
@@ -443,6 +486,41 @@ export function mountViewer(data, timelineId, root, options = {}) {
     clear(details);
     details.append(detailsFor(event));
     details.hidden = false;
+    redraw();
+  }
+
+  function selectTrack(track) {
+    if (!track) return;
+    const collapse = selectedTrackKey === track.id;
+    selectedTrackKey = collapse ? null : track.id;
+    selectedKey = null;
+    clear(details);
+    if (!collapse) {
+      details.append(detailsForTrack(track, prepared));
+      details.hidden = false;
+    } else {
+      details.hidden = true;
+    }
+    redraw();
+  }
+
+  function focusTrack(track) {
+    if (!track) return;
+    selectedTrackKey = track.id;
+    selectedKey = null;
+    clear(details);
+    details.append(detailsForTrack(track, prepared));
+    details.hidden = false;
+    const range = prepared.trackSpan(track);
+    if (range) {
+      const size = Math.max(12, range[1] - range[0]);
+      const margin = Math.max(2, size * 0.12);
+      view = clampView(
+        { start: range[0] - margin, end: range[1] + margin },
+        viewBounds,
+        0.5,
+      );
+    }
     redraw();
   }
 
@@ -466,6 +544,26 @@ export function mountViewer(data, timelineId, root, options = {}) {
       },
     });
     const list = el("div", { class: "viewer-results-list" });
+    for (const track of trackMatches.slice(0, 20)) {
+      const start = track.start ? formatDate(track.start, { short: true }) : "unknown";
+      const end = track.end ? formatDate(track.end, { short: true }) : "present";
+      const count = (prepared.eventsByTrack.get(track.id) || []).length;
+      list.append(
+        el(
+          "button",
+          {
+            class: "viewer-result viewer-result-track",
+            type: "button",
+            onclick: () => focusTrack(track),
+          },
+          el("span", { class: "viewer-result-title", text: track.name }),
+          el("span", {
+            class: "viewer-result-meta",
+            text: `Track · ${start}–${end} · ${count} ${count === 1 ? "event" : "events"}`,
+          }),
+        ),
+      );
+    }
     for (const event of matches.slice(0, 20)) {
       list.append(
         el(
@@ -488,11 +586,13 @@ export function mountViewer(data, timelineId, root, options = {}) {
         "div",
         { class: "viewer-results-head" },
         el("span", {
-          text: `${matches.length} ${matches.length === 1 ? "match" : "matches"}`,
+          text: `${trackMatches.length + matches.length} ${
+            trackMatches.length + matches.length === 1 ? "match" : "matches"
+          }`,
         }),
         next,
       ),
-      matches.length
+      trackMatches.length || matches.length
         ? list
         : el("p", { class: "field-hint", text: "No event or track matches that search." }),
     );
@@ -501,6 +601,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
   const runSearch = debounce(() => {
     query = searchInput.value.trim();
     matches = query ? searchEvents(prepared, query, 200) : [];
+    trackMatches = query ? searchTracks(prepared, query) : [];
     matchIndex = 0;
     if (!tablePanel.hidden) {
       tablePanel.dataset.limit = "";
@@ -517,6 +618,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
       searchInput.value = "";
       query = "";
       matches = [];
+      trackMatches = [];
       matchIndex = 0;
       renderResults();
       scheduleRedraw();
@@ -525,6 +627,9 @@ export function mountViewer(data, timelineId, root, options = {}) {
       const match = matches[matchIndex % matches.length];
       matchIndex += 1;
       selectEvent(match);
+    } else if (event.key === "Enter" && trackMatches.length) {
+      event.preventDefault();
+      focusTrack(trackMatches[0]);
     }
   });
 
@@ -533,7 +638,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     const anchor = selected && selected.nominal !== null
       ? selected.nominal
       : (view.start + view.end) / 2;
-    view = presetView(view, prepared.bounds, preset, anchor);
+    view = presetView(view, viewBounds, preset, anchor);
     redraw();
   }
 
@@ -545,11 +650,11 @@ export function mountViewer(data, timelineId, root, options = {}) {
   function moveViewToMinimap(clientX) {
     const rect = minimapWrap.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
-    const year = prepared.bounds[0] + ratio * (prepared.bounds[1] - prepared.bounds[0]);
+    const year = viewBounds[0] + ratio * (viewBounds[1] - viewBounds[0]);
     const size = span(view);
     view = clampView(
       { start: year - size / 2, end: year + size / 2 },
-      prepared.bounds,
+      viewBounds,
       0.5,
     );
     scheduleRedraw();
@@ -576,13 +681,13 @@ export function mountViewer(data, timelineId, root, options = {}) {
     if (Math.abs(hscroll.scrollLeft - scrollExpected) <= 1.5) return;
     const width = Math.max(1, hscroll.clientWidth);
     const max = Math.max(0, hscroll.scrollWidth - width);
-    const total = prepared.bounds[1] - prepared.bounds[0];
+    const total = viewBounds[1] - viewBounds[0];
     const size = span(view);
     const travel = total - size;
     if (max <= 0 || travel <= 0) return;
     const fraction = Math.max(0, Math.min(1, hscroll.scrollLeft / max));
-    const start = prepared.bounds[0] + fraction * travel;
-    view = clampView({ start, end: start + size }, prepared.bounds, 0.5);
+    const start = viewBounds[0] + fraction * travel;
+    view = clampView({ start, end: start + size }, viewBounds, 0.5);
     scrollExpected = hscroll.scrollLeft;
     scheduleRedraw();
   });
@@ -593,7 +698,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
       toast("Enter a year, decade or century (for example 1789 or 18th century).", "error");
       return;
     }
-    view = clampView(range, prepared.bounds, 0.5);
+    view = clampView(range, viewBounds, 0.5);
     redraw();
   }
   gotoButton.addEventListener("click", goTo);
@@ -646,7 +751,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
         dragLastX = event.clientX;
         const width = Math.max(1, stage.clientWidth);
         const gutter = currentLayout ? currentLayout.gutter : 0;
-        view = panByPixels(view, dx, width - gutter, prepared.bounds);
+        view = panByPixels(view, dx, width - gutter, viewBounds);
         event.preventDefault();
         scheduleRedraw();
         return;
@@ -684,6 +789,8 @@ export function mountViewer(data, timelineId, root, options = {}) {
     const hit = hitTest(currentLayout, event.clientX - rect.left, event.clientY - rect.top);
     if (hit && hit.event) {
       selectEvent(hit.event);
+    } else if (hit && hit.track) {
+      selectTrack(hit.track);
     }
   };
   scroller.addEventListener("pointerup", endPointer);
@@ -710,7 +817,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
         const rect = stage.getBoundingClientRect();
         const anchor = yearAt(event.clientX - rect.left, view, width - gutter, gutter);
         const factor = event.deltaY < 0 ? 1.2 : 1 / 1.2;
-        view = zoomAt(view, factor, anchor, prepared.bounds);
+        view = zoomAt(view, factor, anchor, viewBounds);
         scheduleRedraw();
         return;
       }
@@ -721,7 +828,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
           : 0;
       if (delta) {
         event.preventDefault();
-        view = panByPixels(view, -delta, width - gutter, prepared.bounds);
+        view = panByPixels(view, -delta, width - gutter, viewBounds);
         scheduleRedraw();
       }
     },
@@ -745,10 +852,10 @@ export function mountViewer(data, timelineId, root, options = {}) {
     let handled = true;
     switch (event.key) {
       case "ArrowLeft":
-        view = pan(view, -span(view) * (event.shiftKey ? 0.5 : 0.1), prepared.bounds);
+        view = pan(view, -span(view) * (event.shiftKey ? 0.5 : 0.1), viewBounds);
         break;
       case "ArrowRight":
-        view = pan(view, span(view) * (event.shiftKey ? 0.5 : 0.1), prepared.bounds);
+        view = pan(view, span(view) * (event.shiftKey ? 0.5 : 0.1), viewBounds);
         break;
       case "ArrowUp":
         scroller.scrollTop -= (currentLayout ? currentLayout.laneHeight : 44) * 2;
@@ -758,35 +865,35 @@ export function mountViewer(data, timelineId, root, options = {}) {
         break;
       case "+":
       case "=":
-        view = zoomAt(view, 1.2, anchor, prepared.bounds);
+        view = zoomAt(view, 1.2, anchor, viewBounds);
         break;
       case "-":
       case "_":
-        view = zoomAt(view, 1 / 1.2, anchor, prepared.bounds);
+        view = zoomAt(view, 1 / 1.2, anchor, viewBounds);
         break;
       case "0":
-        view = presetView(view, prepared.bounds, "fit");
+        view = presetView(view, viewBounds, "fit");
         break;
       case "1":
-        view = presetView(view, prepared.bounds, "year", anchor);
+        view = presetView(view, viewBounds, "year", anchor);
         break;
       case "2":
-        view = presetView(view, prepared.bounds, "decade", anchor);
+        view = presetView(view, viewBounds, "decade", anchor);
         break;
       case "3":
-        view = presetView(view, prepared.bounds, "century", anchor);
+        view = presetView(view, viewBounds, "century", anchor);
         break;
       case "Home":
         view = clampView(
-          { start: prepared.bounds[0], end: prepared.bounds[0] + span(view) },
-          prepared.bounds,
+          { start: viewBounds[0], end: viewBounds[0] + span(view) },
+          viewBounds,
           0.5,
         );
         break;
       case "End":
         view = clampView(
-          { start: prepared.bounds[1] - span(view), end: prepared.bounds[1] },
-          prepared.bounds,
+          { start: viewBounds[1] - span(view), end: viewBounds[1] },
+          viewBounds,
           0.5,
         );
         break;
@@ -797,7 +904,11 @@ export function mountViewer(data, timelineId, root, options = {}) {
         searchInput.value = "";
         query = "";
         matches = [];
+        trackMatches = [];
         matchIndex = 0;
+        selectedKey = null;
+        selectedTrackKey = null;
+        details.hidden = true;
         renderResults();
         scheduleRedraw();
         break;

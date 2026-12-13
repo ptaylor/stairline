@@ -69,6 +69,7 @@ test("layout packs tracks, keeps labels at line starts and builds hit boxes", ()
   assert.equal(result.rows[0].type, "track");
   assert.ok(result.marks.some((mark) => mark.type === "track-span"));
   assert.equal(result.hitBoxes.length, 2);
+  assert.equal(result.trackHitBoxes.length, 2);
   assert.equal(result.trackLabels.length, 2);
   assert.equal(result.labels.length, 2);
   const hit = hitTest(result, result.hitBoxes[0].x + 4, result.hitBoxes[0].y + 4);
@@ -85,6 +86,15 @@ test("a track row is reused after the previous lifespan ends", () => {
   assert.equal(result.totalHeight, 44);
   assert.equal(result.rows.length, 2);
   assert.equal(result.rows[0].lane, result.rows[1].lane);
+});
+
+test("selecting a track expands its row and gives its labels leaders", () => {
+  const result = layout(prepareTimeline(smallData()), { selectedTrackKey: "t1" });
+  const selectedRow = result.rows.find((row) => row.track.id === "t1");
+  assert.ok(selectedRow && selectedRow.selected);
+  assert.ok(selectedRow.height > 44);
+  assert.ok(result.totalHeight > 88);
+  assert.ok(result.labels.some((label) => label.leader && label.track.id === "t1"));
 });
 
 test("a dense track becomes density marks rather than individual marks", () => {

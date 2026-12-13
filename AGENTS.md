@@ -23,7 +23,7 @@ deterministic demo mode.** The repository has a local FastAPI server, durable
 JSON storage under `~/.local/state/stairline`, a timeline library (list, search,
 sort, edit name/description, delete with confirmation), a settings screen, an
 LLM metadata screen, an interactive canvas timeline with zoom presets, panning,
-search, event details, reference links, packed rows, a minimap overview,
+search, event details, reference links, packed rows with selectable expansion, a minimap overview,
 undated/outside trays and a list/table view, and the OpenRouter gather/create
 flow with review before saving. It was exercised with an 80-track/800-event
 fixture and through a headless Chrome walkthrough. `REQUIREMENTS.md` is at the

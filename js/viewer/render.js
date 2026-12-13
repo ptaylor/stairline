@@ -33,8 +33,25 @@ export function resolveColors() {
     lineStrong: read("--line-strong", "#b09a78"),
     accent: read("--accent", "#9a6608"),
     gold: read("--gold", "#e0a526"),
+    trackGold: read("--track-gold", "#a87d2b"),
+    trackTerracotta: read("--track-terracotta", "#a85f4d"),
+    trackBlue: read("--track-blue", "#5e7f9e"),
+    trackSage: read("--track-sage", "#7d9f93"),
+    trackInk: read("--track-ink", "#3e5163"),
     danger: read("--danger", "#a3231b"),
   };
+}
+
+const TRACK_TOKENS = {
+  gold: "trackGold",
+  terracotta: "trackTerracotta",
+  blue: "trackBlue",
+  sage: "trackSage",
+  ink: "trackInk",
+};
+
+function trackColor(colors, name) {
+  return colors[TRACK_TOKENS[name] || "trackGold"];
 }
 
 function roundedRect(ctx, x, y, w, h, radius) {
@@ -81,19 +98,32 @@ export function drawViewer(ctx, {
   const gutter = layout.gutter;
   const axisHeight = layout.axisHeight;
 
+  // The selected track gets a faint band and an expanded row.
+  for (const row of layout.rows) {
+    if (!row.selected) continue;
+    ctx.save();
+    ctx.globalAlpha = 0.06;
+    ctx.fillStyle = colors.accent;
+    const x1 = Number.isFinite(row.x1) ? row.x1 : 0;
+    const x2 = Number.isFinite(row.x2) ? row.x2 : width;
+    ctx.fillRect(x1, row.screenY, Math.max(2, x2 - x1), row.height);
+    ctx.restore();
+  }
+
   // Track lifespan bars.
   for (const mark of layout.marks) {
     if (mark.type !== "track-span") continue;
+    const color = trackColor(colors, mark.color);
     ctx.save();
-    ctx.globalAlpha = 0.22;
-    ctx.fillStyle = mark.color;
-    roundedRect(ctx, mark.x1, mark.y - 3, Math.max(2, mark.x2 - mark.x1), 6, 3);
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = color;
+    roundedRect(ctx, mark.x1, mark.y - 4, Math.max(2, mark.x2 - mark.x1), 8, 4);
     ctx.fill();
     ctx.restore();
     ctx.save();
-    ctx.strokeStyle = mark.color;
-    ctx.globalAlpha = 0.8;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = mark.selected ? 5 : mark.search ? 4 : 3;
     ctx.beginPath();
     ctx.moveTo(mark.x1, mark.y + 0.5);
     ctx.lineTo(Math.max(mark.x1 + 2, mark.x2), mark.y + 0.5);
@@ -105,11 +135,11 @@ export function drawViewer(ctx, {
   for (const mark of layout.marks) {
     if (mark.type === "track-span") continue;
     if (mark.type === "density") {
-      const barHeight = Math.min(15, 3 + mark.count * 1.4);
+      const barHeight = Math.min(17, 3 + mark.count * 1.4);
       ctx.save();
-      ctx.globalAlpha = 0.7;
-      ctx.strokeStyle = mark.color;
-      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = trackColor(colors, mark.color);
+      ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(mark.x, mark.y - barHeight / 2);
       ctx.lineTo(mark.x, mark.y + barHeight / 2);
@@ -123,11 +153,12 @@ export function drawViewer(ctx, {
     const search = mark.search;
     const event = mark.event;
     const certainty = event.start && event.start.certainty;
+    const color = trackColor(colors, mark.color);
 
     if (mark.type === "span") {
       const spanWidth = Math.max(3, mark.x2 - mark.x1);
-      ctx.fillStyle = mark.color;
-      roundedRect(ctx, mark.x1, mark.y - 3.5, spanWidth, 7, 3.5);
+      ctx.fillStyle = color;
+      roundedRect(ctx, mark.x1, mark.y - 4, spanWidth, 8, 4);
       ctx.fill();
       if (certainty === "approximate") {
         ctx.save();
@@ -138,10 +169,10 @@ export function drawViewer(ctx, {
         ctx.restore();
       }
     } else {
-      const radius = 3.2 + (Number(event.importance) || 3) * 0.75;
+      const radius = 3.8 + (Number(event.importance) || 3) * 0.8;
       ctx.beginPath();
       ctx.arc(mark.x, mark.y, radius, 0, Math.PI * 2);
-      ctx.fillStyle = mark.color;
+      ctx.fillStyle = color;
       ctx.fill();
       if (certainty === "approximate") {
         ctx.save();
@@ -173,12 +204,31 @@ export function drawViewer(ctx, {
     }
   }
 
+  // Angled leader lines from a selected track's events to their labels.
+  for (const label of layout.labels) {
+    if (!label.leader) continue;
+    const side = label.y < label.markY ? -1 : 1;
+    ctx.save();
+    ctx.strokeStyle = trackColor(colors, label.color);
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(label.markX, label.markY + side * 4);
+    ctx.lineTo(label.markX, label.markY + side * 9);
+    ctx.lineTo(label.x, side < 0 ? label.y + 4 : label.y - 10);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Track names sit at the start of their own line.
   ctx.font =
     "600 11px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   for (const label of layout.trackLabels) {
+    ctx.font = label.selected || label.search
+      ? "700 11px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+      : "600 11px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
     const text = truncate(ctx, label.text, 220);
     const measured = ctx.measureText(text).width;
     ctx.save();
@@ -186,7 +236,7 @@ export function drawViewer(ctx, {
     ctx.fillStyle = colors.bg;
     ctx.fillRect(label.x - 2, label.y - 7, measured + 4, 14);
     ctx.restore();
-    ctx.fillStyle = colors.ink;
+    ctx.fillStyle = label.selected || label.search ? colors.accent : colors.ink;
     ctx.fillText(text, label.x, label.y);
   }
 

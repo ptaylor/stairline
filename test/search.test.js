@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { prepareTimeline } from "../js/timeline-model.js";
-import { fold, searchEvents } from "../js/viewer/search.js";
+import { fold, searchEvents, searchTracks } from "../js/viewer/search.js";
 
 function sampleData() {
   return {
@@ -64,4 +64,12 @@ test("search matches titles, descriptions, track names and accents", () => {
   assert.deepEqual(searchEvents(prepared, "bach").map((e) => e.id), ["e1", "e2"]);
   assert.deepEqual(searchEvents(prepared, ""), []);
   assert.deepEqual(searchEvents(prepared, "nothing"), []);
+});
+
+test("track search matches the track directly, including accents", () => {
+  const prepared = prepareTimeline(sampleData());
+  assert.deepEqual(searchTracks(prepared, "bach").map((t) => t.id), ["t1"]);
+  assert.deepEqual(searchTracks(prepared, "mozart").map((t) => t.id), ["t2"]);
+  assert.deepEqual(searchTracks(prepared, ""), []);
+  assert.deepEqual(searchTracks(prepared, "nothing"), []);
 });

@@ -12,9 +12,16 @@
   --accent-soft: light-dark(#f3e2bd, #33270f);
   --on-accent: light-dark(#fffdf8, #101b26);
   --gold: #e0a526;
-  --terracotta: #d4694f;
-  --blue: #86aedb;
-  --sage: #a9d3c6;
+  --terracotta: #b96d58;
+  --blue: #6f8faf;
+  --sage: #93b7ab;
+  /* Track marks are deliberately quieter than the UI accent. They carry
+     identity alongside the label, never by colour alone. */
+  --track-gold: light-dark(#a87d2b, #c7a04a);
+  --track-terracotta: light-dark(#a85f4d, #bd7c6a);
+  --track-blue: light-dark(#5e7f9e, #7f9bb5);
+  --track-sage: light-dark(#7d9f93, #91afa3);
+  --track-ink: light-dark(#3e5163, #b7c4d1);
   --danger: light-dark(#a3231b, #ff9a90);
   --danger-soft: light-dark(#f8dedb, #3a1714);
   --shadow: 0 18px 45px light-dark(rgba(16, 27, 38, .13), rgba(0, 0, 0, .36));
@@ -798,6 +805,7 @@ details[open] > .call-summary .call-chevron {
   text-align: left;
 }
 .viewer-result:hover { background: var(--bg-soft); }
+.viewer-result-track { border-left: 3px solid var(--accent); border-radius: 2px 6px 6px 2px; }
 .viewer-result-title { font-size: .88rem; font-weight: 600; }
 .viewer-result-meta { color: var(--muted); font-size: .74rem; }
 .viewer-minimap-wrap {
