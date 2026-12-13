@@ -937,6 +937,7 @@ h2 { font-family: var(--serif); font-weight: 500; }
   .timeline-actions { justify-content: flex-start; }
   .field-row { grid-template-columns: 1fr; }
   .create-grid { grid-template-columns: 1fr; gap: 1rem; }
+  .draft-panel { order: -1; }
   .chat-log { max-height: 22rem; }
   .review-fields { grid-template-columns: 1fr; }
   .chat-compose { flex-wrap: wrap; }
