@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="The Thread">
+  <!-- Proposal 01 — The Thread.
+       A single continuous line of time, with event markers on it and a quiet
+       scale beneath. Flat fills only, so it rasterises in ImageMagick.
+       Designed with Claude Code (deepseek-flash, effort: high), 2026-12-13. -->
+  <rect width="512" height="512" rx="112" fill="#101b26"/>
+
+  <!-- the scale: a baseline and five date ticks -->
+  <g fill="#2a3b4d">
+    <rect x="64" y="420" width="384" height="6" rx="3"/>
+    <rect x="88" y="396" width="6" height="24" rx="3"/>
+    <rect x="160" y="396" width="6" height="24" rx="3"/>
+    <rect x="232" y="396" width="6" height="24" rx="3"/>
+    <rect x="304" y="396" width="6" height="24" rx="3"/>
+    <rect x="376" y="396" width="6" height="24" rx="3"/>
+    <rect x="440" y="396" width="6" height="24" rx="3"/>
+  </g>
+
+  <!-- the thread: a ribbon with two rises, never broken -->
+  <path d="M64 288 C140 208 204 368 276 288 C348 208 404 368 448 288
+           L448 328 C404 408 348 248 276 328 C204 408 140 248 64 328 Z"
+        fill="#e0a526"/>
+  <g fill="#e0a526">
+    <circle cx="64" cy="308" r="20"/>
+    <circle cx="448" cy="308" r="20"/>
+  </g>
+
+  <!-- events on the thread -->
+  <g fill="#f4efe6">
+    <circle cx="120" cy="266" r="18"/>
+    <circle cx="223" cy="311" r="18"/>
+    <circle cx="327" cy="266" r="18"/>
+    <circle cx="432" cy="311" r="18"/>
+  </g>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="The Column">
+  <!-- Proposal 05 — The Column.
+       A classical column with the line of time crossing it: history as
+       architecture, and the line as the record that runs through it.
+       Flat fills only, so it rasterises in ImageMagick.
+       Designed with Claude Code (deepseek-flash, effort: high), 2026-12-13. -->
+  <rect width="512" height="512" rx="112" fill="#101b26"/>
+
+  <!-- base, shaft and capital -->
+  <rect x="176" y="384" width="160" height="40" rx="8" fill="#f4efe6"/>
+  <rect x="192" y="368" width="128" height="16" rx="6" fill="#d8c7a8"/>
+  <rect x="208" y="176" width="96" height="192" fill="#f4efe6"/>
+  <g fill="#c9b99a">
+    <rect x="224" y="192" width="10" height="160" rx="5"/>
+    <rect x="251" y="192" width="10" height="160" rx="5"/>
+    <rect x="278" y="192" width="10" height="160" rx="5"/>
+  </g>
+  <rect x="192" y="160" width="128" height="16" rx="6" fill="#d8c7a8"/>
+  <rect x="176" y="128" width="160" height="32" rx="8" fill="#f4efe6"/>
+
+  <!-- the line of time crosses the column -->
+  <rect x="64" y="296" width="384" height="26" rx="13" fill="#e0a526"/>
+  <g fill="#101b26">
+    <circle cx="120" cy="309" r="14"/>
+    <circle cx="256" cy="309" r="14"/>
+    <circle cx="392" cy="309" r="14"/>
+  </g>
+</svg>

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="StairLíne">
+  <!--
+    StairLíne app icon — The Strata.
+    Layers of the past, read by a core line of dates: history is the ground,
+    and the line is the record that runs through it. Chosen from the six
+    directions in icons/proposals/ and kept as the app's single icon source.
+
+    Flat fills only: no gradients, transforms, opacity, or strokes.
+    ImageMagick's built-in SVG renderer drops stroked paths and ignores
+    rotate(), and the PNGs are rasterised from this file with
+    tools/make-icons.sh. Change this file, run that script, and commit the SVG
+    and the PNGs together.
+
+    Designed with Claude Code (deepseek-flash, effort: high) on 2026-12-13.
+  -->
+  <rect width="512" height="512" rx="112" fill="#101b26"/>
+
+  <!-- four layers, with the tile showing between them -->
+  <g>
+    <rect x="64" y="120" width="384" height="56" rx="12" fill="#d4694f"/>
+    <rect x="64" y="200" width="384" height="56" rx="12" fill="#f4efe6"/>
+    <rect x="64" y="280" width="384" height="56" rx="12" fill="#86aedb"/>
+    <rect x="64" y="360" width="384" height="56" rx="12" fill="#a9d3c6"/>
+  </g>
+
+  <!-- the core line of time -->
+  <rect x="247" y="88" width="18" height="336" rx="9" fill="#e0a526"/>
+  <g fill="#101b26">
+    <circle cx="256" cy="148" r="14"/>
+    <circle cx="256" cy="228" r="14"/>
+    <circle cx="256" cy="308" r="14"/>
+    <circle cx="256" cy="388" r="14"/>
+  </g>
+</svg>

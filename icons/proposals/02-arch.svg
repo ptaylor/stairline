@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="The Arch">
+  <!-- Proposal 02 — The Arch.
+       A classical arch, with the line of time passing through its opening.
+       Flat fills only, so it rasterises in ImageMagick.
+       Designed with Claude Code (deepseek-flash, effort: high), 2026-12-13. -->
+  <rect width="512" height="512" rx="112" fill="#101b26"/>
+
+  <!-- the line passes behind the arch -->
+  <rect x="48" y="312" width="416" height="28" rx="14" fill="#e0a526"/>
+  <g fill="#101b26">
+    <circle cx="88" cy="326" r="16"/>
+    <circle cx="256" cy="326" r="16"/>
+    <circle cx="424" cy="326" r="16"/>
+  </g>
+
+  <!-- the arch: outer radius 144, inner radius 80, legs down to the base -->
+  <path d="M112 416 V256 A144 144 0 0 1 400 256 V416
+           H336 V256 A80 80 0 0 0 176 256 V416 Z"
+        fill="#f4efe6"/>
+</svg>

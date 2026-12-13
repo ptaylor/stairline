@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StairLíne — icon proposals (The Strata chosen)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f4efe6, #0b1118);
+      --bg-soft: light-dark(#ece3d3, #101b26);
+      --surface: light-dark(#fffdf8, #141f2b);
+      --ink: light-dark(#101b26, #f4efe6);
+      --muted: light-dark(#5b6f83, #9fb0c0);
+      --line: light-dark(#d8c7a8, #2a3b4d);
+      --line-strong: light-dark(#b09a78, #3d5266);
+      --accent: light-dark(#9a6608, #e0a526);
+      --gold: #e0a526;
+      --shadow: 0 14px 36px light-dark(rgba(16, 27, 38, .10), rgba(0, 0, 0, .35));
+      --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+      --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    img { display: block; max-width: 100%; }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .wrap {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    /* ---- masthead ---- */
+    .masthead {
+      padding: clamp(36px, 8vw, 88px) 0 0;
+    }
+    .eyebrow {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: .75rem;
+      font-weight: 600;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: clamp(3rem, 9vw, 6.2rem);
+      font-weight: 400;
+      letter-spacing: -.025em;
+      line-height: .95;
+    }
+    .lede {
+      max-width: 64ch;
+      margin: 26px 0 0;
+      font-size: clamp(1rem, 2vw, 1.15rem);
+      line-height: 1.65;
+    }
+    .lede em { font-family: var(--serif); font-size: 1.08em; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      margin-top: 26px;
+    }
+    .theme-toggle {
+      appearance: none;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--ink);
+      padding: 9px 18px;
+      font: inherit;
+      font-size: .85rem;
+      cursor: pointer;
+    }
+    .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+    .hint { color: var(--muted); font-size: .85rem; }
+
+    /* ---- lineup ---- */
+    .lineup {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 10px 22px;
+      margin: 38px 0 34px;
+      padding: 18px 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .lineup a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: .72rem;
+      letter-spacing: .02em;
+      text-decoration: none;
+    }
+    .lineup a:hover, .lineup a:focus-visible { color: var(--ink); }
+    .lineup a.is-chosen { color: var(--ink); }
+    .lineup a.is-chosen span::after {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-left: 5px;
+      border-radius: 50%;
+      background: var(--gold);
+      vertical-align: 1px;
+    }
+    .lineup img { width: 64px; height: 64px; }
+
+    /* ---- cards ---- */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+      gap: 22px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 22px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 24px;
+    }
+    .card.is-chosen {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent), var(--shadow);
+    }
+    .icon-stage {
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+    }
+    .icon-stage img {
+      width: 168px;
+      height: 168px;
+      filter: drop-shadow(0 10px 20px rgba(0, 0, 0, .22));
+    }
+    .card-head {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-top: 2px;
+    }
+    .number {
+      color: var(--accent);
+      font-family: var(--serif);
+      font-size: 1rem;
+    }
+    h2 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 1.55rem;
+      font-weight: 500;
+      letter-spacing: -.01em;
+    }
+    .badge {
+      margin-left: auto;
+      padding: 3px 9px;
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      color: var(--accent);
+      font-family: var(--sans);
+      font-size: .66rem;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .idea { margin: 0; font-size: .98rem; line-height: 1.55; }
+    .why { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.6; }
+    .why strong { color: var(--ink); font-weight: 600; }
+    .note {
+      margin: 0;
+      padding-left: 12px;
+      border-left: 3px solid var(--line-strong);
+      color: var(--muted);
+      font-size: .84rem;
+      line-height: 1.55;
+    }
+    .sizes {
+      display: flex;
+      align-items: flex-end;
+      gap: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .sizes figure { display: flex; flex-direction: column; align-items: center; gap: 5px; margin: 0; }
+    .sizes figcaption {
+      color: var(--muted);
+      font-size: .68rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .palette { display: flex; gap: 6px; margin-top: auto; }
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+      background: var(--c);
+    }
+
+    /* ---- notes ---- */
+    .notes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+      gap: 28px;
+      margin-top: 52px;
+      padding-top: 30px;
+      border-top: 1px solid var(--line);
+    }
+    .notes h2 { font-size: 1.25rem; margin-bottom: 10px; }
+    .notes p, .notes li { color: var(--muted); font-size: .9rem; line-height: 1.6; }
+    .notes p { margin: 0; }
+    .notes ul { margin: 0; padding-left: 1.1rem; }
+    .notes li { margin: .35rem 0; }
+
+    footer {
+      margin-top: 54px;
+      padding: 24px 0 54px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .82rem;
+      line-height: 1.7;
+    }
+    footer p { margin: 0 0 6px; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .92em;
+      color: var(--ink);
+    }
+
+    @media (max-width: 640px) {
+      .wrap { width: min(1120px, calc(100% - 28px)); }
+      .card { padding: 16px; }
+      .icon-stage { padding: 14px; }
+      .icon-stage img { width: 142px; height: 142px; }
+      .lineup { gap: 10px 14px; }
+      .lineup img { width: 56px; height: 56px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="masthead">
+      <p class="eyebrow">Icon proposals · The Strata chosen · 13 December 2026</p>
+      <h1>StairLíne</h1>
+      <p class="lede">
+        The staircase is out. <em>Stair</em> is history, not stairs. These six
+        directions kept the line and found a different sign for the past: a
+        continuous record, an arch, layers of ground, a manuscript, a column and
+        a shadow. <strong>The chosen direction is The Strata</strong>; the other
+        five are kept for comparison. All of them are flat fills, so the chosen
+        mark can be rasterised through <code>tools/make-icons.sh</code> without
+        redrawing.
+      </p>
+      <div class="toolbar">
+        <button class="theme-toggle" type="button" id="theme-toggle" aria-pressed="false">Dark</button>
+        <span class="hint">The chosen mark is shown at 64, 32 and 16 px.</span>
+      </div>
+    </header>
+
+    <nav class="lineup" aria-label="All proposals at 64 pixels">
+      <a href="#thread"><img src="01-thread.svg" width="64" height="64" alt=""><span>Thread</span></a>
+      <a href="#arch"><img src="02-arch.svg" width="64" height="64" alt=""><span>Arch</span></a>
+      <a href="#strata" class="is-chosen"><img src="03-strata.svg" width="64" height="64" alt=""><span>Strata</span></a>
+      <a href="#scroll"><img src="04-scroll.svg" width="64" height="64" alt=""><span>Scroll</span></a>
+      <a href="#column"><img src="05-column.svg" width="64" height="64" alt=""><span>Column</span></a>
+      <a href="#sundial"><img src="06-sundial.svg" width="64" height="64" alt=""><span>Sundial</span></a>
+    </nav>
+
+    <main>
+      <section class="grid" aria-label="Icon proposals">
+
+        <article class="card" id="thread">
+          <div class="icon-stage">
+            <img src="01-thread.svg" alt="The Thread: a gold wave with cream event markers and a date scale" width="168" height="168">
+          </div>
+          <div class="card-head"><span class="number">01</span><h2>The Thread</h2></div>
+          <p class="idea">One unbroken line of time, with events on it and a quiet scale beneath.</p>
+          <p class="why"><strong>History cue:</strong> the continuous record. <strong>Line:</strong> the whole mark — nothing stands between the past and the present.</p>
+          <p class="note">The most abstract of the six. At 16 px it can read as a graph, which may be too neutral for a history app.</p>
+          <div class="sizes" aria-label="The Thread at small sizes">
+            <figure><img src="01-thread.svg" width="64" height="64" alt=""><figcaption>64</figcaption></figure>
+            <figure><img src="01-thread.svg" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+            <figure><img src="01-thread.svg" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+          </div>
+          <div class="palette" aria-label="Palette">
+            <span class="swatch" style="--c:#101b26" title="Ink"></span>
+            <span class="swatch" style="--c:#e0a526" title="Gold"></span>
+            <span class="swatch" style="--c:#f4efe6" title="Cream"></span>
+            <span class="swatch" style="--c:#2a3b4d" title="Muted blue"></span>
+          </div>
+        </article>
+
+        <article class="card" id="arch">
+          <div class="icon-stage">
+            <img src="02-arch.svg" alt="The Arch: a cream classical arch with a gold line passing through its opening" width="168" height="168">
+          </div>
+          <div class="card-head"><span class="number">02</span><h2>The Arch</h2></div>
+          <p class="idea">A classical arch with the line of time passing through its opening.</p>
+          <p class="why"><strong>History cue:</strong> architecture that has outlasted its builders. <strong>Line:</strong> a thread through the opening, partly hidden by the stone.</p>
+          <p class="note">Strong silhouette. The line being interrupted by the arch is the idea, not an accident.</p>
+          <div class="sizes" aria-label="The Arch at small sizes">
+            <figure><img src="02-arch.svg" width="64" height="64" alt=""><figcaption>64</figcaption></figure>
+            <figure><img src="02-arch.svg" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+            <figure><img src="02-arch.svg" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+          </div>
+          <div class="palette" aria-label="Palette">
+            <span class="swatch" style="--c:#101b26" title="Ink"></span>
+            <span class="swatch" style="--c:#e0a526" title="Gold"></span>
+            <span class="swatch" style="--c:#f4efe6" title="Cream"></span>
+          </div>
+        </article>
+
+        <article class="card is-chosen" id="strata">
+          <div class="icon-stage">
+            <img src="03-strata.svg" alt="The Strata: four coloured layers of ground with a gold core line and dark date markers" width="168" height="168">
+          </div>
+          <div class="card-head"><span class="number">03</span><h2>The Strata</h2><span class="badge">Chosen</span></div>
+          <p class="idea">Layers of the past, read by a core line of dates.</p>
+          <p class="why"><strong>History cue:</strong> archaeology — the past as something deposited in layers. <strong>Line:</strong> a core sample through them.</p>
+          <p class="note">The most distinctive history cue of the six. Also the busiest at 16 px.</p>
+          <div class="sizes" aria-label="The Strata at small sizes">
+            <figure><img src="03-strata.svg" width="64" height="64" alt=""><figcaption>64</figcaption></figure>
+            <figure><img src="03-strata.svg" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+            <figure><img src="03-strata.svg" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+          </div>
+          <div class="palette" aria-label="Palette">
+            <span class="swatch" style="--c:#101b26" title="Ink"></span>
+            <span class="swatch" style="--c:#e0a526" title="Gold"></span>
+            <span class="swatch" style="--c:#d4694f" title="Terracotta"></span>
+            <span class="swatch" style="--c:#f4efe6" title="Cream"></span>
+            <span class="swatch" style="--c:#86aedb" title="Blue"></span>
+            <span class="swatch" style="--c:#a9d3c6" title="Sage"></span>
+          </div>
+        </article>
+
+        <article class="card" id="scroll">
+          <div class="icon-stage">
+            <img src="04-scroll.svg" alt="The Scroll: a cream manuscript with rolled ends and a gold line with dark markers" width="168" height="168">
+          </div>
+          <div class="card-head"><span class="number">04</span><h2>The Scroll</h2></div>
+          <p class="idea">A manuscript scroll whose unrolled sheet carries the line of time.</p>
+          <p class="why"><strong>History cue:</strong> the record — history as something written and kept. <strong>Line:</strong> the line on the parchment.</p>
+          <p class="note">Warmest and most literal. The rolled ends do the work at small sizes.</p>
+          <div class="sizes" aria-label="The Scroll at small sizes">
+            <figure><img src="04-scroll.svg" width="64" height="64" alt=""><figcaption>64</figcaption></figure>
+            <figure><img src="04-scroll.svg" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+            <figure><img src="04-scroll.svg" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+          </div>
+          <div class="palette" aria-label="Palette">
+            <span class="swatch" style="--c:#101b26" title="Ink"></span>
+            <span class="swatch" style="--c:#e0a526" title="Gold"></span>
+            <span class="swatch" style="--c:#f4efe6" title="Cream"></span>
+            <span class="swatch" style="--c:#d8c7a8" title="Sand"></span>
+            <span class="swatch" style="--c:#b09a78" title="Deep sand"></span>
+          </div>
+        </article>
+
+        <article class="card" id="column">
+          <div class="icon-stage">
+            <img src="05-column.svg" alt="The Column: a cream classical column with a gold line crossing it" width="168" height="168">
+          </div>
+          <div class="card-head"><span class="number">05</span><h2>The Column</h2></div>
+          <p class="idea">A classical column with the line of time crossing it.</p>
+          <p class="why"><strong>History cue:</strong> the classical world, still standing. <strong>Line:</strong> a record that runs across the architecture.</p>
+          <p class="note">Clearest at 16 px and the most conventional history mark of the six — which is either reassuring or too safe.</p>
+          <div class="sizes" aria-label="The Column at small sizes">
+            <figure><img src="05-column.svg" width="64" height="64" alt=""><figcaption>64</figcaption></figure>
+            <figure><img src="05-column.svg" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+            <figure><img src="05-column.svg" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+          </div>
+          <div class="palette" aria-label="Palette">
+            <span class="swatch" style="--c:#101b26" title="Ink"></span>
+            <span class="swatch" style="--c:#e0a526" title="Gold"></span>
+            <span class="swatch" style="--c:#f4efe6" title="Cream"></span>
+            <span class="swatch" style="--c:#d8c7a8" title="Sand"></span>
+            <span class="swatch" style="--c:#c9b99a" title="Muted sand"></span>
+          </div>
+        </article>
+
+        <article class="card" id="sundial">
+          <div class="icon-stage">
+            <img src="06-sundial.svg" alt="The Sundial: a cream dial with hour marks, a gold gnomon and a gold shadow line" width="168" height="168">
+          </div>
+          <div class="card-head"><span class="number">06</span><h2>The Sundial</h2></div>
+          <p class="idea">A dial, a gnomon, and the shadow that becomes the line.</p>
+          <p class="why"><strong>History cue:</strong> the oldest way of marking time. <strong>Line:</strong> the shadow, with events on it.</p>
+          <p class="note">Time rather than history, so the weakest fit to the name — but the strongest “time” read, and a different shape from the rest.</p>
+          <div class="sizes" aria-label="The Sundial at small sizes">
+            <figure><img src="06-sundial.svg" width="64" height="64" alt=""><figcaption>64</figcaption></figure>
+            <figure><img src="06-sundial.svg" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+            <figure><img src="06-sundial.svg" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+          </div>
+          <div class="palette" aria-label="Palette">
+            <span class="swatch" style="--c:#101b26" title="Ink"></span>
+            <span class="swatch" style="--c:#e0a526" title="Gold"></span>
+            <span class="swatch" style="--c:#f4efe6" title="Cream"></span>
+            <span class="swatch" style="--c:#d8c7a8" title="Sand"></span>
+            <span class="swatch" style="--c:#5b6f83" title="Muted blue"></span>
+          </div>
+        </article>
+
+      </section>
+
+      <section class="notes" aria-label="How to choose">
+        <div>
+          <h2>Why The Strata</h2>
+          <ul>
+            <li><strong>The clearest history cue.</strong> Layers of ground are what archaeology reads; the metaphor is history's own method, not a generic building or a clock.</li>
+            <li><strong>The line stays the subject.</strong> A core sample runs unbroken through every layer, with a date marker in each.</li>
+            <li><strong>It survives 16 px.</strong> Four bands and one vertical gold line remain legible at the smallest size.</li>
+            <li><strong>It keeps the palette quiet.</strong> Terracotta, cream, blue and sage sit beside the gold line without turning the mark into a chart.</li>
+          </ul>
+        </div>
+        <div>
+          <h2>Constraints kept</h2>
+          <ul>
+            <li>Flat fills only — no gradients, transforms, opacity, filters or text. ImageMagick's built-in SVG renderer requires this.</li>
+            <li>Artwork inside the central 80% safe area, so an Android-style mask cannot clip it.</li>
+            <li>No type in the mark, so the name can change without redrawing it.</li>
+            <li>One visual idea per icon, readable as a shape at 64, 32 and 16 px.</li>
+          </ul>
+        </div>
+        <div>
+          <h2>After the choice</h2>
+          <p>
+            The Strata is now <code>icons/icon.svg</code>; every PNG in
+            <code>icons/</code> was regenerated by
+            <code>./tools/make-icons.sh</code>. The other five proposals stay
+            here as design history. If the icon changes again, replace
+            <code>icons/icon.svg</code>, rerun the script, and commit the SVG
+            and every PNG together.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>Chosen: The Strata · 13 December 2026. The staircase is retired.</p>
+      <p>Written and drawn with Claude Code (deepseek-flash, effort: high).</p>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const button = document.getElementById('theme-toggle');
+      const key = 'stairline-proposal-theme';
+
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === 'light' || saved === 'dark') root.dataset.theme = saved;
+      } catch {
+        /* Storage can be unavailable in a private window; the page still works. */
+      }
+
+      const current = () =>
+        root.dataset.theme ||
+        (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+      const label = () => {
+        const dark = current() === 'dark';
+        button.textContent = dark ? 'Light' : 'Dark';
+        button.setAttribute('aria-pressed', String(dark));
+      };
+
+      button.addEventListener('click', () => {
+        const next = current() === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try {
+          localStorage.setItem(key, next);
+        } catch {
+          /* Ignore: the choice simply will not persist. */
+        }
+        label();
+      });
+
+      label();
+    })();
+  </script>
+</body>
+</html>

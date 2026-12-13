@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="The Sundial">
+  <!-- Proposal 06 — The Sundial.
+       The oldest way of marking time: a dial, a gnomon, and the shadow that
+       becomes the line. Flat fills only, so it rasterises in ImageMagick.
+       Designed with Claude Code (deepseek-flash, effort: high), 2026-12-13. -->
+  <rect width="512" height="512" rx="112" fill="#101b26"/>
+
+  <!-- the dial -->
+  <circle cx="256" cy="256" r="156" fill="#d8c7a8"/>
+  <circle cx="256" cy="256" r="146" fill="#f4efe6"/>
+  <circle cx="256" cy="256" r="124" fill="#e8dfcf"/>
+
+  <!-- the hour marks -->
+  <g fill="#5b6f83">
+    <circle cx="394" cy="256" r="7"/>
+    <circle cx="353.6" cy="353.6" r="7"/>
+    <circle cx="256" cy="394" r="7"/>
+    <circle cx="158.4" cy="353.6" r="7"/>
+    <circle cx="118" cy="256" r="7"/>
+    <circle cx="158.4" cy="158.4" r="7"/>
+    <circle cx="256" cy="118" r="7"/>
+    <circle cx="353.6" cy="158.4" r="7"/>
+  </g>
+
+  <!-- the gnomon -->
+  <path d="M256 256 L256 120 L312 256 Z" fill="#e0a526"/>
+
+  <!-- its shadow, which is the line of time -->
+  <path d="M251.5 267.2 L260.5 244.8 L420.5 308.8 L411.5 331.2 Z" fill="#e0a526"/>
+  <circle cx="416" cy="320" r="13" fill="#e0a526"/>
+  <g fill="#101b26">
+    <circle cx="320" cy="282" r="12"/>
+    <circle cx="376" cy="304" r="12"/>
+    <circle cx="416" cy="320" r="12"/>
+  </g>
+
+  <!-- the pivot -->
+  <circle cx="256" cy="256" r="10" fill="#101b26"/>
+</svg>
