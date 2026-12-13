@@ -23,7 +23,7 @@ deterministic demo mode.** The repository has a local FastAPI server, durable
 JSON storage under `~/.local/state/stairline`, a timeline library (list, search,
 sort, edit name/description, delete with confirmation), a settings screen, an
 LLM metadata screen, an interactive canvas timeline with zoom presets, panning,
-search, event details, reference links, group collapse, a minimap overview,
+search, event details, reference links, packed rows, a minimap overview,
 undated/outside trays and a list/table view, and the OpenRouter gather/create
 flow with review before saving. It was exercised with an 80-track/800-event
 fixture and through a headless Chrome walkthrough. `REQUIREMENTS.md` is at the
@@ -61,6 +61,7 @@ node --test test/*.test.js   # pure frontend tests and source checks
 node tools/browser-check.mjs # headless Chrome demo walkthrough; needs Chrome
 OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
   --gather-model <slug> --create-model <slug>   # one real, measured run; never in tests
+.venv/bin/python tools/openrouter-models.py  # refresh docs/OPENROUTER_MODELS.md
 ./tools/make-icons.sh        # regenerate icons/*.png from icons/icon.svg
 ```
 
@@ -75,6 +76,9 @@ OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
 | `README.md` | The user-facing front door: what the app is, how to run it, how to use it. |
 | `AGENTS.md` | This file: conventions, stack and attribution rules. |
 | `REQUIREMENTS.md` | Scope, in priority order. The "what". |
+| `docs/OPENROUTER_MODELS.md` | Generated snapshot of the public OpenRouter catalogue, with the recommended gather/create models. |
+| `docs/openrouter-models.json` | Compact generated catalogue served by `/api/models` for the Settings model picker. |
+| `model_catalogue.py` | Default model slugs and the cached catalogue loader. |
 | `LICENSE` | MIT. |
 | `stairline` | Bash launcher: resolves the checkout, checks dependencies, guards the port, opens the browser. |
 | `install.sh` | Idempotent venv/dependency installer, `~/bin/stairline` symlink and settings seed. |
@@ -88,7 +92,7 @@ OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
 | `llm.py` | OpenRouter client, JSON parsing, schema normalisation, usage/cost records. |
 | `prompts.py` | Gather/create system prompts and the shared plain-English style guide. |
 | `demo.py` | The fixed demo timeline and fake LLM used by `stairline --demo`. |
-| `settings.example.json` | Settings template with empty model slugs and no key. |
+| `settings.example.json` | Settings template with the recommended model slugs and no key. |
 | `.env.example` | `OPENROUTER_API_KEY` placeholder only. |
 | `index.html`, `app.js`, `styles.css` | The shell, hash router and design-system tokens. |
 | `js/` | ES modules: API, router, UI helpers, theme, screens, historical dates and the pure viewer modules. No build step. |
@@ -105,6 +109,7 @@ OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
 | `tools/make-icons.sh` | Rasterises `icons/icon.svg` into every PNG and the favicon. Development only. |
 | `tools/browser-check.mjs` | Headless Chrome walkthrough of demo mode. Development only; screenshots go to the ignored `artifacts/`. |
 | `tools/live-check.py` | One real, explicitly paid OpenRouter run for measuring a model. Development only; never called by tests. |
+| `tools/openrouter-models.py` | Fetches the public OpenRouter model list and regenerates both `docs/OPENROUTER_MODELS.md` and `docs/openrouter-models.json`. Development only. |
 | `.gitignore` | Part of every change; see "Keeping `.gitignore` current". |
 
 ## Technology Stack
@@ -318,9 +323,11 @@ Versions are pinned in `requirements.txt` and `requirements-dev.txt`.
   `https://openrouter.ai/api/v1/chat/completions` directly with `httpx`; there
   is no SDK.
 - **Version**: HTTP API, unversioned. The provider and model slug are configured
-  per phase in Settings, never hard-coded. There is no default model; creation is
-  blocked until both slugs and `OPENROUTER_API_KEY` are present, except in demo
-  mode, which never calls the network.
+  per phase in Settings. The shipped defaults are the recommended gather and
+  create models in `docs/OPENROUTER_MODELS.md`; Settings offers the recommended
+  list, the full catalogue and a free-text slug for a model added later.
+  Creation is blocked until `OPENROUTER_API_KEY` is present, except in demo mode,
+  which never calls the network.
 - **Best Practices**:
   - Ask for **structured JSON** and validate it against a schema. A prose reply
     is not a timeline.
@@ -408,6 +415,12 @@ Rules:
   omit the event or flag it as missing a reference in review. Stored or imported
   data may lack one, but the review and viewer must show that plainly rather
   than hide it.
+- **A person's track is a lifespan.** For a timeline of people, each person is
+  one track whose `start`/`end` are birth/death (or the current year for someone
+  living). The viewer draws that line; a track without one is warned about in
+  review and counted in the viewer summary. The create prompt asks for the
+  lifespan, and normalisation may recover it from a clearly labelled birth or
+  death event the model already supplied; it never invents the dates.
 - **Dates are their own type.** Do not use JavaScript's `Date` as the storage
   type for historical dates: it cannot represent BCE years reliably and applies
   a time zone to a date that has none. Store year/month/day (and an explicit

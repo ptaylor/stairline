@@ -1,4 +1,4 @@
-/** Layout visible lanes, marks, hit boxes and labels for the canvas. Pure. */
+/** Layout packed track lanes, marks, labels and hit boxes for the canvas. Pure. */
 
 import { xFor } from "./geometry.js";
 
@@ -11,82 +11,91 @@ function overlap(a, b, padding = 3) {
   );
 }
 
+function trackExtent(prepared, track) {
+  let start = null;
+  let end = null;
+  const span = prepared.trackSpan(track);
+  if (span) {
+    start = span[0];
+    end = span[1];
+  }
+  for (const event of prepared.eventsByTrack.get(track.id) || []) {
+    if (!event.range) continue;
+    start = start === null ? event.range[0] : Math.min(start, event.range[0]);
+    end = end === null ? event.range[1] : Math.max(end, event.range[1]);
+  }
+  if (start === null) {
+    start = prepared.bounds[0];
+    end = start;
+  }
+  return [start, end];
+}
+
+/**
+ * Pack tracks into rows by their lifespan (and event extent). Two tracks share
+ * a row when the first ends before the second begins. The old one-lane-per-track
+ * layout, with a fixed name gutter, is deliberately gone: a person's label sits
+ * at the start of that person's line and the row is reused after the line ends.
+ */
 export function layoutViewer({
   prepared,
   view,
   width,
   height,
-  gutter,
   axisHeight,
   laneHeight,
-  groupHeaderHeight = 28,
   scrollTop = 0,
-  collapsedGroups = new Set(),
   selectedKey = null,
   hoverKey = null,
   searchKeys = new Set(),
   maxLabels = 120,
 }) {
-  const plotWidth = Math.max(1, width - gutter);
-  const overscan = laneHeight * 2;
+  const gutter = 0;
+  const plotWidth = Math.max(1, width);
+  const overscan = laneHeight;
   const rows = [];
   const marks = [];
   const labels = [];
+  const trackLabels = [];
   const hitBoxes = [];
-  const groupHitBoxes = [];
   const candidates = [];
   let visibleEventCount = 0;
-  let contentY = 0;
-  let currentGroup = null;
-  let skipGroup = false;
 
-  const addCandidate = (event, mark, centerY, priority) => {
-    candidates.push({ event, mark, centerY, priority });
-  };
+  const entries = prepared.tracks
+    .map((track, order) => {
+      const [start, end] = trackExtent(prepared, track);
+      return { track, order, start, end, lane: 0 };
+    })
+    .sort((a, b) => a.start - b.start || a.end - b.end || a.order - b.order);
 
-  for (const track of prepared.tracks) {
-    const groupId = track.group_id || null;
-    if (groupId !== currentGroup) {
-      currentGroup = groupId;
-      skipGroup = false;
-      if (groupId) {
-        const group = prepared.groups.get(groupId) || { id: groupId, name: "Group" };
-        const collapsed = collapsedGroups.has(groupId);
-        const screenY = axisHeight + contentY - scrollTop;
-        const visible =
-          screenY + groupHeaderHeight > axisHeight - overscan && screenY < height + overscan;
-        if (visible) {
-          rows.push({
-            type: "group",
-            group,
-            collapsed,
-            y: contentY,
-            height: groupHeaderHeight,
-            screenY,
-          });
-          groupHitBoxes.push({
-            x: 0,
-            y: screenY,
-            w: width,
-            h: groupHeaderHeight,
-            group,
-            collapsed,
-          });
-        }
-        contentY += groupHeaderHeight;
-        if (collapsed) skipGroup = true;
-      }
+  const laneEnds = [];
+  for (const entry of entries) {
+    let lane = laneEnds.findIndex((end) => end <= entry.start);
+    if (lane === -1) {
+      lane = laneEnds.length;
+      laneEnds.push(entry.end);
+    } else {
+      laneEnds[lane] = Math.max(laneEnds[lane], entry.end);
     }
-    if (skipGroup) continue;
+    entry.lane = lane;
+  }
 
-    const rowY = contentY;
-    contentY += laneHeight;
-    const screenY = axisHeight + rowY - scrollTop;
+  const placed = [];
+  for (const entry of entries) {
+    const track = entry.track;
+    const screenY = axisHeight + entry.lane * laneHeight - scrollTop;
     const visible =
       screenY + laneHeight > axisHeight - overscan && screenY < height + overscan;
     if (!visible) continue;
 
-    rows.push({ type: "track", track, y: rowY, height: laneHeight, screenY });
+    rows.push({
+      type: "track",
+      track,
+      lane: entry.lane,
+      y: entry.lane * laneHeight,
+      height: laneHeight,
+      screenY,
+    });
     const centerY = screenY + laneHeight / 2;
     const trackEvents = prepared.eventsByTrack.get(track.id) || [];
     const visibleEvents = trackEvents.filter(
@@ -103,7 +112,7 @@ export function layoutViewer({
     if (spanRange && spanRange[1] >= view.start && spanRange[0] <= view.end) {
       const x1 = xFor(Math.max(spanRange[0], view.start), view, plotWidth, gutter);
       const x2 = xFor(Math.min(spanRange[1], view.end), view, plotWidth, gutter);
-      if (x2 > gutter && x1 < width) {
+      if (x2 > 0 && x1 < width) {
         marks.push({ type: "track-span", x1, x2, y: centerY, color: track.color });
       }
     }
@@ -113,14 +122,14 @@ export function layoutViewer({
       const buckets = new Map();
       for (const event of visibleEvents) {
         const x = xFor(event.nominal ?? event.range[0], view, plotWidth, gutter);
-        if (x < gutter || x > width) continue;
-        const bucket = Math.floor((x - gutter) / 4);
+        if (x < 0 || x > width) continue;
+        const bucket = Math.floor(x / 4);
         buckets.set(bucket, (buckets.get(bucket) || 0) + 1);
       }
       for (const [bucket, count] of buckets) {
         marks.push({
           type: "density",
-          x: gutter + bucket * 4 + 2,
+          x: bucket * 4 + 2,
           y: centerY,
           count,
           color: track.color,
@@ -140,8 +149,8 @@ export function layoutViewer({
 
       const x1 = xFor(event.range[0], view, plotWidth, gutter);
       const x2 = xFor(event.range[1], view, plotWidth, gutter);
-      if (x2 < gutter || x1 > width) continue;
-      const clampedX1 = Math.max(gutter, x1);
+      if (x2 < 0 || x1 > width) continue;
+      const clampedX1 = Math.max(0, x1);
       const clampedX2 = Math.min(width, x2);
       const mark = {
         type: event.end ? "span" : "point",
@@ -175,22 +184,49 @@ export function layoutViewer({
         isSearch ||
         (!dense && event.importance >= importanceThreshold)
       ) {
-        addCandidate(event, mark, centerY, priority);
+        candidates.push({ event, mark, centerY, priority });
+      }
+    }
+
+    // The track name is a label at the start of its own line, not a row in a
+    // fixed gutter. It sits just above the line and claims its box before event
+    // labels are placed.
+    if (entry.start <= view.end && entry.end >= view.start) {
+      const text = track.name;
+      const labelWidth = Math.min(220, text.length * 6.2 + 10);
+      const startX = xFor(Math.max(entry.start, view.start), view, plotWidth, gutter);
+      let x = Math.max(4, Math.min(width - labelWidth - 4, startX + 4));
+      const y = centerY - 9;
+      if (y - 8 > axisHeight) {
+        let box = { x, y: y - 10, w: labelWidth, h: 14 };
+        // Two tracks can share a row when their lifespans do not overlap, but
+        // their names can still be close together. Move the later name right
+        // until it clears the earlier one; drop it only if there is no room.
+        for (let guard = 0; guard < 8; guard += 1) {
+          const blocker = placed.find((other) => overlap(other, box));
+          if (!blocker) break;
+          x = blocker.x + blocker.w + 6;
+          box = { x, y: y - 10, w: labelWidth, h: 14 };
+        }
+        if (x + labelWidth <= width - 4 && !placed.some((other) => overlap(other, box))) {
+          trackLabels.push({ x, y, text, track, width: labelWidth });
+          placed.push(box);
+        }
       }
     }
   }
 
   candidates.sort((a, b) => b.priority - a.priority || a.mark.x - b.mark.x);
-  const placed = [];
   for (const candidate of candidates) {
     if (labels.length >= maxLabels) break;
     const text = candidate.event.title;
     const labelWidth = Math.min(240, text.length * 6.4 + 12);
     const x = Math.max(
-      gutter + labelWidth / 2 + 4,
+      4 + labelWidth / 2,
       Math.min(width - labelWidth / 2 - 4, candidate.mark.x),
     );
-    const positions = [candidate.centerY - 10, candidate.centerY + 18];
+    // Prefer below the line: the track name already uses the space above it.
+    const positions = [candidate.centerY + 18, candidate.centerY - 10];
     let chosen = null;
     for (const y of positions) {
       if (y - 10 < axisHeight + 2 || y + 4 > height - 2) continue;
@@ -217,9 +253,10 @@ export function layoutViewer({
     rows,
     marks,
     labels,
+    trackLabels,
     hitBoxes,
-    groupHitBoxes,
-    totalHeight: Math.max(1, contentY),
+    groupHitBoxes: [],
+    totalHeight: Math.max(1, laneEnds.length * laneHeight),
     plotWidth,
     axisHeight,
     laneHeight,
@@ -229,12 +266,6 @@ export function layoutViewer({
 }
 
 export function hitTest(layout, x, y) {
-  for (let index = layout.groupHitBoxes.length - 1; index >= 0; index -= 1) {
-    const box = layout.groupHitBoxes[index];
-    if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) {
-      return { group: box.group, collapsed: box.collapsed, box };
-    }
-  }
   for (let index = layout.hitBoxes.length - 1; index >= 0; index -= 1) {
     const box = layout.hitBoxes[index];
     if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) {

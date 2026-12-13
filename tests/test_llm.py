@@ -99,6 +99,43 @@ def test_out_of_bounds_event_is_warned():
     assert any("outside the confirmed bounds" in warning for warning in warnings)
 
 
+def test_track_lifespan_is_recovered_from_birth_and_death_events():
+    data = raw_timeline()
+    data["tracks"][0].pop("start")
+    data["tracks"][0].pop("end")
+    data["events"].extend(
+        [
+            {
+                "track_id": "t1",
+                "title": "Born in Eisenach",
+                "start": {"year": 1685, "precision": "year"},
+                "source": {"label": "Wikipedia", "url": "https://example.com/bach"},
+            },
+            {
+                "track_id": "t1",
+                "title": "Died in Leipzig",
+                "start": {"year": 1750, "precision": "year"},
+                "source": {"label": "Wikipedia", "url": "https://example.com/bach"},
+            },
+        ]
+    )
+    content, _warnings = normalise(data)
+    assert content.tracks[0].start is not None
+    assert content.tracks[0].start.year == 1685
+    assert content.tracks[0].end is not None
+    assert content.tracks[0].end.year == 1750
+
+
+def test_missing_lifespans_and_thin_tracks_are_warned():
+    data = raw_timeline()
+    data["tracks"][0].pop("start")
+    data["tracks"][0].pop("end")
+    data["tracks"].append({"id": "t2", "name": "A second person"})
+    _content, warnings = normalise(data)
+    assert any("lifespan" in warning for warning in warnings)
+    assert any("fewer than two events" in warning for warning in warnings)
+
+
 def test_too_many_events_is_a_clear_failure():
     data = raw_timeline()
     data["events"] = [

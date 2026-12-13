@@ -18,6 +18,7 @@ function titleFor(route) {
 
 function render(route) {
   document.title = titleFor(route);
+  document.body.dataset.route = route.name;
   window.scrollTo(0, 0);
   switch (route.name) {
     case "settings":

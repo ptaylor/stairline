@@ -52,9 +52,7 @@ function layout(prepared, overrides = {}) {
     gutter: 180,
     axisHeight: 38,
     laneHeight: 44,
-    groupHeaderHeight: 28,
     scrollTop: 0,
-    collapsedGroups: new Set(),
     selectedKey: null,
     hoverKey: null,
     searchKeys: new Set(),
@@ -63,26 +61,30 @@ function layout(prepared, overrides = {}) {
   });
 }
 
-test("layout builds group, lanes, marks, labels and hit boxes", () => {
+test("layout packs tracks, keeps labels at line starts and builds hit boxes", () => {
   const prepared = prepareTimeline(smallData());
   const result = layout(prepared);
-  assert.equal(result.totalHeight, 28 + 44 + 44);
-  assert.equal(result.rows.length, 3);
-  assert.equal(result.rows[0].type, "group");
+  assert.equal(result.totalHeight, 88);
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.rows[0].type, "track");
   assert.ok(result.marks.some((mark) => mark.type === "track-span"));
   assert.equal(result.hitBoxes.length, 2);
+  assert.equal(result.trackLabels.length, 2);
   assert.equal(result.labels.length, 2);
   const hit = hitTest(result, result.hitBoxes[0].x + 4, result.hitBoxes[0].y + 4);
   assert.ok(hit && hit.event);
 });
 
-test("collapsing a group removes its tracks from the layout", () => {
-  const prepared = prepareTimeline(smallData());
-  const result = layout(prepared, { collapsedGroups: new Set(["g1"]) });
-  assert.equal(result.totalHeight, 28);
-  assert.equal(result.rows.length, 1);
-  assert.equal(result.hitBoxes.length, 0);
-  assert.equal(result.groupHitBoxes.length, 1);
+test("a track row is reused after the previous lifespan ends", () => {
+  const data = smallData();
+  data.content.tracks[0].end = { year: 1700, precision: "year" };
+  data.content.tracks[1].group_id = null;
+  data.content.tracks[1].start = { year: 1710, precision: "year" };
+  data.content.tracks[1].end = { year: 1800, precision: "year" };
+  const result = layout(prepareTimeline(data));
+  assert.equal(result.totalHeight, 44);
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.rows[0].lane, result.rows[1].lane);
 });
 
 test("a dense track becomes density marks rather than individual marks", () => {
@@ -109,9 +111,7 @@ test("a dense track becomes density marks rather than individual marks", () => {
     gutter: 180,
     axisHeight: 38,
     laneHeight: 44,
-    groupHeaderHeight: 28,
     scrollTop: 0,
-    collapsedGroups: new Set(),
     selectedKey: null,
     hoverKey: null,
     searchKeys: new Set(),
@@ -155,9 +155,7 @@ test("a 200-track/2000-event timeline lays out within a generous budget", () => 
     gutter: 200,
     axisHeight: 38,
     laneHeight: 44,
-    groupHeaderHeight: 28,
     scrollTop: 0,
-    collapsedGroups: new Set(),
     selectedKey: null,
     hoverKey: null,
     searchKeys: new Set(),

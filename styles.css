@@ -96,6 +96,17 @@ main {
 }
 main:focus,
 main:focus-visible { outline: none; }
+/* The timeline is the one screen that earns the full window width: more decades
+   are readable at once, and the horizontal scrollbar below it still reaches the
+   rest of the range. */
+body[data-route="viewer"] main {
+  width: calc(100% - 24px);
+  max-width: none;
+}
+body[data-route="viewer"] .header-inner {
+  width: calc(100% - 24px);
+  max-width: none;
+}
 h1, h2, h3 { line-height: 1.2; }
 h1 {
   margin: .1rem 0 0;
@@ -312,6 +323,13 @@ h2 { font-family: var(--serif); font-weight: 500; }
   justify-content: space-between;
   gap: .5rem;
 }
+.model-picker {
+  display: grid;
+  grid-template-columns: minmax(11rem, .9fr) minmax(0, 1.1fr);
+  gap: .5rem;
+}
+.model-picker select,
+.model-picker input { min-width: 0; }
 .field input,
 .field textarea,
 .field select {
@@ -462,7 +480,28 @@ h2 { font-family: var(--serif); font-weight: 500; }
   flex-wrap: wrap;
   align-items: center;
   gap: .5rem .8rem;
+  padding: .15rem .2rem;
+  margin: -.15rem -.2rem;
+  border-radius: 6px;
   cursor: pointer;
+  list-style: none;
+}
+.call-summary::-webkit-details-marker { display: none; }
+.call-summary::marker { content: ""; }
+.call-summary:hover { background: var(--bg-soft); }
+.call-chevron {
+  flex: none;
+  width: .5rem;
+  height: .5rem;
+  margin-right: .05rem;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform .15s ease;
+}
+details[open] > .call-summary .call-chevron {
+  transform: rotate(45deg);
+  border-color: var(--accent);
 }
 .call-phase {
   color: var(--accent);
@@ -771,6 +810,29 @@ h2 { font-family: var(--serif); font-weight: 500; }
   touch-action: none;
 }
 .viewer-minimap { display: block; width: 100%; height: 100%; }
+.viewer-hscroll {
+  height: 18px;
+  margin-top: .35rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-soft);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.viewer-hscroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.viewer-hscroll::-webkit-scrollbar { height: 8px; }
+.viewer-hscroll::-webkit-scrollbar-track { background: transparent; }
+.viewer-hscroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+.viewer-hscroll-inner { height: 1px; }
+.viewer-hscroll.is-idle {
+  border-color: transparent;
+  background: transparent;
+}
 .viewer-trays {
   display: flex;
   flex-wrap: wrap;
@@ -936,6 +998,7 @@ h2 { font-family: var(--serif); font-weight: 500; }
   .timeline-row { grid-template-columns: 1fr; gap: .45rem; }
   .timeline-actions { justify-content: flex-start; }
   .field-row { grid-template-columns: 1fr; }
+  .model-picker { grid-template-columns: 1fr; }
   .create-grid { grid-template-columns: 1fr; gap: 1rem; }
   .draft-panel { order: -1; }
   .chat-log { max-height: 22rem; }

@@ -79,59 +79,7 @@ export function drawViewer(ctx, {
   ctx.fillRect(0, 0, width, height);
 
   const gutter = layout.gutter;
-  const plotWidth = layout.plotWidth;
   const axisHeight = layout.axisHeight;
-
-  // Left gutter and its divider.
-  ctx.fillStyle = colors.surface;
-  ctx.fillRect(0, 0, gutter, height);
-  ctx.strokeStyle = colors.line;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(gutter + 0.5, 0);
-  ctx.lineTo(gutter + 0.5, height);
-  ctx.stroke();
-
-  // Lane backgrounds, baselines and track names.
-  for (const row of layout.rows) {
-    if (row.type === "group") {
-      ctx.fillStyle = colors.bgSoft;
-      ctx.fillRect(gutter, row.screenY, width - gutter, row.height);
-      ctx.fillStyle = colors.muted;
-      ctx.font =
-        "700 10px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      const chevron = row.collapsed ? "▸" : "▾";
-      ctx.fillText(
-        `${chevron} ${row.group.name.toUpperCase()}`,
-        12,
-        row.screenY + row.height / 2,
-        gutter - 20,
-      );
-      continue;
-    }
-    const track = row.track;
-    const centerY = row.screenY + row.height / 2;
-    ctx.strokeStyle = colors.line;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(gutter, centerY + 0.5);
-    ctx.lineTo(width, centerY + 0.5);
-    ctx.stroke();
-
-    ctx.fillStyle = colors.ink;
-    ctx.font =
-      "12px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(
-      truncate(ctx, track.name, gutter - 24),
-      12,
-      centerY,
-      gutter - 24,
-    );
-  }
 
   // Track lifespan bars.
   for (const mark of layout.marks) {
@@ -225,6 +173,23 @@ export function drawViewer(ctx, {
     }
   }
 
+  // Track names sit at the start of their own line.
+  ctx.font =
+    "600 11px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  for (const label of layout.trackLabels) {
+    const text = truncate(ctx, label.text, 220);
+    const measured = ctx.measureText(text).width;
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = colors.bg;
+    ctx.fillRect(label.x - 2, label.y - 7, measured + 4, 14);
+    ctx.restore();
+    ctx.fillStyle = colors.ink;
+    ctx.fillText(text, label.x, label.y);
+  }
+
   // Labels.
   ctx.font =
     "12px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
@@ -264,17 +229,11 @@ export function drawViewer(ctx, {
     ctx.fillText(tick.label, labelX, axisHeight - 12);
   }
 
-  // Gutter title.
-  ctx.fillStyle = colors.muted;
-  ctx.textAlign = "left";
-  ctx.font =
-    "700 10px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
-  ctx.fillText("TIMELINE", 12, 15);
   if (!prepared.events.length) {
     ctx.textAlign = "center";
     ctx.font =
       "13px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
     ctx.fillStyle = colors.muted;
-    ctx.fillText("No events in this timeline", gutter + plotWidth / 2, height / 2);
+    ctx.fillText("No events in this timeline", width / 2, height / 2);
   }
 }

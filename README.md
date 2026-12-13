@@ -25,7 +25,8 @@ Working now:
   bounds, and **Use these details** confirms them before anything is generated.
 - An OpenRouter client for two independently configured models (gather and
   create), with JSON replies validated against the timeline schema, one retry for
-  transport/5xx/malformed JSON, and no model hard-coded.
+  transport/5xx/malformed JSON, and recommended defaults that can be replaced
+  with any catalogue model or a new slug.
 - Generation jobs with progress, cancellation, bounded output and a
   review-before-save screen: a live preview, every event in a text table,
   warnings for dropped or uncertain material, and missing-reference counts. The
@@ -33,11 +34,12 @@ Working now:
 - Required event references: the create prompt asks for one per event and says a
   missing reference is better than a fabricated one. Missing references are
   counted, warned about and shown as **No reference**.
-- An interactive canvas timeline: a horizontal axis, tracks and groups, point
-  and span events, **Fit / Century / Decade / Year** presets, drag or trackpad
-  panning, Ctrl/Cmd+wheel zoom, a **Go to year** field, a minimap overview strip,
-  search with highlighted matches, event details, reference links, undated and
-  outside-range trays, and a **List view** table.
+- An interactive canvas timeline: a horizontal axis, individually labelled
+  tracks packed into rows, point and span events, **Fit / Century / Decade /
+  Year** presets, drag or trackpad panning, Ctrl/Cmd+wheel zoom, a **Go to year**
+  field, a minimap overview strip, a horizontal scrollbar, search with
+  highlighted matches, event details, reference links, undated and outside-range
+  trays, and a **List view** table.
 - Durable JSON storage under `~/.local/state/stairline`, including every LLM
   call's model, parameters, prompt, raw output, timings, tokens and cost.
 - A settings screen for the gather/create models, effort, temperature, token
@@ -94,9 +96,28 @@ Useful environment variables:
 | `STAIRLINE_DEMO=1` | The same demo mode the `--demo` flag sets. |
 
 The first run creates `~/.config/stairline/settings.json` and the state
-directory. Open **Settings** to enter the OpenRouter model slugs and parameters;
-there is deliberately no default model. Creation is blocked until both model
-slugs and the key are present.
+directory. It is seeded with a recommended gather model and create model; open
+**Settings** to change them. Creation is still blocked until
+`OPENROUTER_API_KEY` is present.
+
+### Choosing models
+
+The dated catalogue and the reasoning behind the recommendations are in
+[`docs/OPENROUTER_MODELS.md`](./docs/OPENROUTER_MODELS.md). It lists every model
+returned by OpenRouter's public API, with context, output ceiling, base prices,
+the Artificial Analysis index and JSON support.
+
+The recommended starting pair is:
+
+- **Gather:** `anthropic/claude-haiku-5.5`, effort `low` or `medium`
+- **Create:** `openai/gpt-6.2-sol`, effort `medium`
+
+Use `google/gemini-4-hydrogen` for the best value on large timelines and
+`google/gemini-4-neon` when the extra quality is worth it. The create model's
+`max_tokens` default is 48,000, which leaves room for a fuller 300-event
+timeline; raise it to 64,000 if review shows a cut-short answer. Measure one
+real run before settling on a model; the metadata screen records what each call
+cost.
 
 ## Creating a timeline
 
@@ -113,12 +134,23 @@ slugs and the key are present.
 After saving, timeline content is view-only; change the name or description from
 the list. To revise the events, create a new timeline.
 
+For a timeline of people, the create prompt asks for one track per person with
+birth and death as its lifespan; a living person ends at the current year. The
+viewer draws that as the line for the person. It also asks the model not to
+invent groups from first-publication dates or other derived metadata: the person
+is the line, and groups are reserved for a genuine shared movement or region.
+The review screen and the viewer summary warn when tracks have no lifespan dates,
+so a missing birth-to-death line is visible before and after saving rather than
+silently absent.
+
 ## Using the viewer
 
 Open a timeline from the list to see its canvas.
 
 - **Fit / Century / Decade / Year** set the visible window. **Go to year** accepts
-  `1789`, `384 BCE`, `c. 1789`, `1780s` or `18th century`.
+  `1789`, `384 BCE`, `c. 1789`, `1780s` or `18th century`. The viewer uses the
+  full window width; when the view is zoomed in, the horizontal scrollbar (or
+  drag, trackpad or arrow keys) moves left and right.
 - Drag horizontally, use a trackpad, or press the left/right arrow keys to pan.
   Up/down or the scrollbar moves between tracks. Ctrl/Cmd+wheel zooms around the
   pointer; `+`/`-` zoom around the selection or the centre.
@@ -128,9 +160,11 @@ Open a timeline from the list to see its canvas.
   visible window; click or drag it to move. Undated events and events outside
   the confirmed timebounds are listed in trays below the canvas, never clamped
   onto the axis.
+- Tracks are packed into rows: when one lifespan ends, another can begin in the
+  same row. Each track's name sits at the start of its own line, so the canvas
+  has no permanent left-hand track list and uses the full width.
 - Click an event for its date, certainty, description, reference link (or
-  **No reference**) and importance. Click a group header in the canvas
-  (BAROQUE, CLASSICAL, …) to collapse or expand that group.
+  **No reference**) and importance.
 - **List view** is the accessible, text-only table of events, with a reference
   column. It is the same data as the canvas, not a second source.
 
@@ -151,7 +185,7 @@ Open a timeline from the list to see its canvas.
 ## Tests
 
 ```sh
-.venv/bin/pytest -q             # backend: 54 tests, no real API calls
+.venv/bin/pytest -q             # backend: 59 tests, no real API calls
 node --test test/*.test.js      # pure frontend tests and source checks (22)
 node tools/browser-check.mjs    # headless Chrome demo walkthrough (no key)
 ```
@@ -179,10 +213,13 @@ cost of every call made through the app.
 | Path | What it is |
 | --- | --- |
 | `REQUIREMENTS.md` | Scope, in priority order. |
+| `docs/OPENROUTER_MODELS.md` | Dated snapshot of the OpenRouter catalogue and model recommendations. |
+| `docs/openrouter-models.json` | Compact catalogue used by the Settings model picker. |
 | `stairline` | Launcher: checks the venv, guards the port, opens the browser, sets up demo mode. |
 | `install.sh` | Creates `.venv`, installs dependencies, links `~/bin/stairline`, seeds settings. |
 | `server.py` | FastAPI app, routes, security headers, static serving, gather/job/save routes. |
 | `config.py` | XDG paths, settings load/save, environment key, demo switch. |
+| `model_catalogue.py` | Default model slugs and the cached catalogue loader used by Settings. |
 | `models.py` | Pydantic models for settings, timeline storage, requests and the HTTP boundary. |
 | `dates.py` | Historical dates: signed years, no year 0, precision/certainty, BCE/CE. |
 | `storage.py` | Atomic timeline directories. |

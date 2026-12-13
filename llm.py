@@ -32,6 +32,13 @@ OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions"
 COLORS = ("gold", "terracotta", "blue", "sage", "ink")
 MAX_GATHER_TURNS = 4
 
+# Repair a missing track lifespan only when the model itself supplied a clearly
+# labelled birth or death event on that track. The titles are deliberately
+# narrow ("Born…", "Baptised…", "Died…", "Dies in…") so a work title such as
+# "Dies Irae" or "The Death of the Heart" cannot become a death date.
+_BIRTH_TITLE = re.compile(r"^(born\b|baptised\b|baptized\b)", re.IGNORECASE)
+_DEATH_TITLE = re.compile(r"^(died\b|dies in\b)", re.IGNORECASE)
+
 
 class LLMError(Exception):
     def __init__(
@@ -634,6 +641,44 @@ def normalise_timeline(
     if not events:
         raise TimelineValidationError("No event in the answer could be used.")
 
+    # If the model gave the track a birth/death event but forgot the track
+    # lifespan, use the event it already supplied. This draws the expected line
+    # without inventing a date.
+    for index, track in enumerate(tracks):
+        track_events = [event for event in events if event.track_id == track.id]
+        if track.start is None:
+            birth = next(
+                (event for event in track_events if event.start and _BIRTH_TITLE.match(event.title)),
+                None,
+            )
+            if birth is not None:
+                tracks[index] = track.model_copy(update={"start": birth.start})
+        if tracks[index].end is None and tracks[index].start is not None:
+            death = next(
+                (event for event in track_events if event.start and _DEATH_TITLE.match(event.title)),
+                None,
+            )
+            if death is not None:
+                start_span = _date_span(tracks[index].start)
+                end_span = _date_span(death.start)
+                if start_span and end_span and end_span[0] >= start_span[0]:
+                    tracks[index] = tracks[index].model_copy(update={"end": death.start})
+
+    per_track: dict[str, int] = {}
+    for event in events:
+        per_track[event.track_id] = per_track.get(event.track_id, 0) + 1
+    no_span = [track for track in tracks if track.start is None]
+    if no_span:
+        warnings.append(
+            f"{len(no_span)} of {len(tracks)} tracks have no lifespan dates; "
+            "the viewer cannot draw a birth-to-death line for them."
+        )
+    sparse = [track for track in tracks if per_track.get(track.id, 0) < 2]
+    if len(sparse) >= 2:
+        warnings.append(
+            f"{len(sparse)} tracks have fewer than two events; the timeline may be thin."
+        )
+
     try:
         content = TimelineContent(
             tracks=tracks,
@@ -692,6 +737,7 @@ def build_create_messages(
         f"Description: {description}\n"
         f"Bounds: start_year {bounds.start_year}, end_year {bounds.end_year} "
         "(negative means BCE; year 0 is invalid)\n"
+        f"Current year: {datetime.now(timezone.utc).year}\n"
         f"Maximum events: {max_events}"
     )
     return [

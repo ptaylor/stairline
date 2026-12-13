@@ -34,11 +34,17 @@ function summary(prepared) {
     events: prepared.events.length,
   };
   const unreferenced = prepared.events.filter((event) => !event.source?.url).length;
+  const withoutLifespan = prepared.tracks.filter((track) => !track.start).length;
   const row = el(
     "div",
     { class: "metadata-summary" },
     el("span", { text: formatBounds(meta.bounds) }),
     el("span", { text: formatCounts(counts) }),
+    withoutLifespan
+      ? el("span", {
+          text: `${withoutLifespan} ${withoutLifespan === 1 ? "track" : "tracks"} without lifespans`,
+        })
+      : null,
     prepared.undated.length
       ? el("span", { text: `${prepared.undated.length} undated` })
       : null,
@@ -106,9 +112,9 @@ export function mountViewer(data, timelineId, root, options = {}) {
   let query = "";
   let matches = [];
   let matchIndex = 0;
-  let collapsedGroups = new Set();
   let currentLayout = null;
   let raf = 0;
+  let scrollExpected = -1;
   let dragging = false;
   let pointerId = null;
   let dragStartX = 0;
@@ -163,6 +169,13 @@ export function mountViewer(data, timelineId, root, options = {}) {
   scroller.append(spacer);
   const tooltip = el("div", { class: "viewer-tooltip", hidden: true });
   const stage = el("div", { class: "viewer-stage" }, canvas, scroller, tooltip);
+  const hscroll = el("div", {
+    class: "viewer-hscroll",
+    tabindex: "0",
+    "aria-label": "Scroll the timeline from left to right",
+  });
+  const hscrollInner = el("div", { class: "viewer-hscroll-inner" });
+  hscroll.append(hscrollInner);
   const minimap = el("canvas", {
     class: "viewer-minimap",
     "aria-hidden": "true",
@@ -223,6 +236,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     status,
     minimapWrap,
     stage,
+    hscroll,
     details,
     trays,
     tablePanel,
@@ -280,6 +294,24 @@ export function mountViewer(data, timelineId, root, options = {}) {
     const selected = selectedEvent();
     if (selected) parts.push(`selected: ${selected.title}`);
     status.textContent = parts.join(" · ");
+  }
+
+  function syncHScroll() {
+    if (!section.isConnected) return;
+    const width = Math.max(1, hscroll.clientWidth);
+    const total = Math.max(1e-9, prepared.bounds[1] - prepared.bounds[0]);
+    const visible = Math.max(1e-9, span(view));
+    const ratio = total / visible;
+    const contentWidth = Math.max(width, Math.min(width * ratio, 2_000_000));
+    hscrollInner.style.width = `${contentWidth}px`;
+    const max = Math.max(0, contentWidth - width);
+    hscroll.classList.toggle("is-idle", max <= 0.5);
+    const travel = Math.max(0, total - visible);
+    const target = travel > 0 ? ((view.start - prepared.bounds[0]) / travel) * max : 0;
+    if (Math.abs(hscroll.scrollLeft - target) > 1) {
+      scrollExpected = target;
+      hscroll.scrollLeft = target;
+    }
   }
 
   function drawMinimap() {
@@ -348,19 +380,15 @@ export function mountViewer(data, timelineId, root, options = {}) {
       canvas.height = Math.round(height * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const gutter = width < 640 ? 112 : Math.min(210, Math.max(150, Math.round(width * 0.22)));
     const laneHeight = width < 640 ? 40 : 44;
     const layout = layoutViewer({
       prepared,
       view,
       width,
       height,
-      gutter,
       axisHeight: AXIS_HEIGHT,
       laneHeight,
-      groupHeaderHeight: 28,
       scrollTop: scroller.scrollTop,
-      collapsedGroups,
       selectedKey,
       hoverKey,
       searchKeys: new Set(matches.map((event) => event.key)),
@@ -387,6 +415,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
       hoverKey,
     });
     drawMinimap();
+    syncHScroll();
     updateStatus(layout);
   }
 
@@ -401,7 +430,6 @@ export function mountViewer(data, timelineId, root, options = {}) {
   function selectEvent(event, { center = true } = {}) {
     if (!event) return;
     selectedKey = event.key;
-    if (event.track.group_id) collapsedGroups.delete(event.track.group_id);
     if (center && event.nominal !== null && event.nominal !== undefined) {
       if (event.undated || event.outside || event.nominal < view.start || event.nominal > view.end) {
         const size = Math.max(10, Math.min(span(view), 40));
@@ -544,6 +572,21 @@ export function mountViewer(data, timelineId, root, options = {}) {
   minimapWrap.addEventListener("pointerup", endMini);
   minimapWrap.addEventListener("pointercancel", endMini);
 
+  hscroll.addEventListener("scroll", () => {
+    if (Math.abs(hscroll.scrollLeft - scrollExpected) <= 1.5) return;
+    const width = Math.max(1, hscroll.clientWidth);
+    const max = Math.max(0, hscroll.scrollWidth - width);
+    const total = prepared.bounds[1] - prepared.bounds[0];
+    const size = span(view);
+    const travel = total - size;
+    if (max <= 0 || travel <= 0) return;
+    const fraction = Math.max(0, Math.min(1, hscroll.scrollLeft / max));
+    const start = prepared.bounds[0] + fraction * travel;
+    view = clampView({ start, end: start + size }, prepared.bounds, 0.5);
+    scrollExpected = hscroll.scrollLeft;
+    scheduleRedraw();
+  });
+
   function goTo() {
     const range = parseYearQuery(gotoInput.value);
     if (!range) {
@@ -602,7 +645,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
         const dx = event.clientX - dragLastX;
         dragLastX = event.clientX;
         const width = Math.max(1, stage.clientWidth);
-        const gutter = currentLayout ? currentLayout.gutter : 180;
+        const gutter = currentLayout ? currentLayout.gutter : 0;
         view = panByPixels(view, dx, width - gutter, prepared.bounds);
         event.preventDefault();
         scheduleRedraw();
@@ -641,10 +684,6 @@ export function mountViewer(data, timelineId, root, options = {}) {
     const hit = hitTest(currentLayout, event.clientX - rect.left, event.clientY - rect.top);
     if (hit && hit.event) {
       selectEvent(hit.event);
-    } else if (hit && hit.group) {
-      if (collapsedGroups.has(hit.group.id)) collapsedGroups.delete(hit.group.id);
-      else collapsedGroups.add(hit.group.id);
-      redraw();
     }
   };
   scroller.addEventListener("pointerup", endPointer);
@@ -697,7 +736,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
   scroller.addEventListener("keydown", (event) => {
     if (event.target !== scroller) return;
     const width = Math.max(1, stage.clientWidth);
-    const gutter = currentLayout ? currentLayout.gutter : 180;
+    const gutter = currentLayout ? currentLayout.gutter : 0;
     const plotWidth = Math.max(1, width - gutter);
     const selected = selectedEvent();
     const anchor = selected && selected.nominal !== null

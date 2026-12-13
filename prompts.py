@@ -83,7 +83,24 @@ Return exactly one JSON object with these keys:
 Rules:
 - A track is one line. Use a line per person, work, war, group or theme as the
   subject requires; a single line is valid when that is the right shape.
-- Tracks may have start/end lifespans; events may be points or spans.
+- For a timeline of people, each person is one track. Do **not** invent groups
+  from publication order, debut year, "first featured publication" or other
+  derived metadata. Use a group only for a genuine shared movement, region or
+  period when that helps the subject; otherwise leave groups empty. The person's
+  name is the label the viewer needs, not an administrative band.
+- For a **person**, start and end are the person's birth and death dates. These
+  are required when known: the viewer draws them as the person's lifespan line.
+  If the person is alive today, set end to the current year given in the user
+  message with certainty "approximate" and do not invent a death. If a date is
+  uncertain, use an approximate year or a decade/century rather than omitting
+  it. A timeline of people without lifespan lines is incomplete.
+- For a war, institution, movement or other dated subject, use its start and end
+  when they are meaningful. A theme with no meaningful lifespan may omit them.
+- Events may be points or spans. Include the works that made a person known, not
+  only their first work. Aim for at least three events on each person's line and
+  four to eight for a defining figure. If a defining work is in another form
+  (for example a play or poem by a novelist), include it and label the form in
+  the tags. Do not pad with trivia.
 - Every event MUST include a source with a stable http or https URL. Do not
   fabricate a URL. If you do not know a reliable reference, omit the event.
 - Dates are objects: {"year": 1727, "month": 3, "day": 21, "precision":

@@ -831,6 +831,7 @@ function reviewScreen() {
   };
   const prepared = prepareTimeline({ meta, content: job.result });
   const unreferenced = prepared.events.filter((event) => !event.source?.url).length;
+  const withoutLifespan = prepared.tracks.filter((track) => !track.start).length;
   const previewHost = el("div", { class: "review-preview" });
   if (previewCleanup) previewCleanup();
   previewCleanup = mountViewer({ meta, content: job.result }, null, previewHost, {
@@ -868,6 +869,12 @@ function reviewScreen() {
       { class: "metadata-summary" },
       el("span", { text: formatBounds(confirmed.bounds) }),
       el("span", { text: formatCounts({ tracks: prepared.tracks.length, events: prepared.events.length }) }),
+      withoutLifespan
+        ? el("span", {
+            class: "viewer-warning",
+            text: `${withoutLifespan} ${withoutLifespan === 1 ? "track" : "tracks"} without lifespans`,
+          })
+        : null,
       unreferenced
         ? el("span", { class: "viewer-warning", text: `${unreferenced} without references` })
         : el("span", { class: "review-ok", text: "Every event has a reference" }),
