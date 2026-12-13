@@ -1,0 +1,67 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { prepareTimeline } from "../js/timeline-model.js";
+import { fold, searchEvents } from "../js/viewer/search.js";
+
+function sampleData() {
+  return {
+    meta: {
+      name: "Test",
+      bounds: { start_year: 1600, end_year: 1800 },
+      counts: { tracks: 2, events: 3 },
+    },
+    content: {
+      tracks: [
+        { id: "t1", name: "J. S. Bach", color: "gold" },
+        { id: "t2", name: "Mozart", color: "blue" },
+      ],
+      groups: [],
+      events: [
+        {
+          id: "e1",
+          track_id: "t1",
+          title: "Café music",
+          description: "A café piece",
+          start: { year: 1700, precision: "year" },
+        },
+        {
+          id: "e2",
+          track_id: "t1",
+          title: "Passion",
+          start: { year: 1727, precision: "year" },
+        },
+        {
+          id: "e3",
+          track_id: "t2",
+          title: "Later work",
+          start: { year: 2000, precision: "year" },
+        },
+      ],
+    },
+  };
+}
+
+test("fold removes accents, case and punctuation", () => {
+  assert.equal(fold("Café — Music!"), "cafe music");
+});
+
+test("prepareTimeline indexes events, tracks and out-of-range dates", () => {
+  const prepared = prepareTimeline(sampleData());
+  assert.equal(prepared.tracks.length, 2);
+  assert.equal(prepared.events.length, 3);
+  assert.equal(prepared.eventsByTrack.get("t1").length, 2);
+  assert.equal(prepared.outside.length, 1);
+  assert.equal(prepared.outside[0].id, "e3");
+  assert.equal(prepared.undated.length, 0);
+  assert.equal(prepared.eventsByTrack.get("t1")[1].title, "Passion");
+});
+
+test("search matches titles, descriptions, track names and accents", () => {
+  const prepared = prepareTimeline(sampleData());
+  assert.deepEqual(searchEvents(prepared, "cafe").map((e) => e.id), ["e1"]);
+  assert.deepEqual(searchEvents(prepared, "passion").map((e) => e.id), ["e2"]);
+  assert.deepEqual(searchEvents(prepared, "bach").map((e) => e.id), ["e1", "e2"]);
+  assert.deepEqual(searchEvents(prepared, ""), []);
+  assert.deepEqual(searchEvents(prepared, "nothing"), []);
+});

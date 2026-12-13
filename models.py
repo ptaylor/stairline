@@ -78,6 +78,8 @@ class Track(BaseModel):
     group_id: str | None = Field(default=None, max_length=40)
     order: int = Field(default=0, ge=-10_000, le=10_000)
     color: Literal["gold", "terracotta", "blue", "sage", "ink"] = "gold"
+    start: HistoricalDate | None = None
+    end: HistoricalDate | None = None
 
     @field_validator("description", mode="before")
     @classmethod
@@ -86,6 +88,20 @@ class Track(BaseModel):
             value = value.strip()
             return value or None
         return value
+
+    @model_validator(mode="after")
+    def _check_span(self) -> "Track":
+        if self.end is None:
+            return self
+        if self.start is None or self.start.precision == "unknown":
+            raise ValueError("a track with an end needs a dated start")
+        if self.end.precision == "unknown":
+            raise ValueError("a track's end cannot be unknown")
+        start = date_range(self.start)
+        end = date_range(self.end)
+        if start is None or end is None or end[0] < start[0]:
+            raise ValueError("a track's end must not precede its start")
+        return self
 
 
 class Group(BaseModel):

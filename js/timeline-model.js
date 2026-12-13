@@ -1,0 +1,102 @@
+/** Normalise a stored timeline for the viewer. Pure; no DOM. */
+
+import { astroYear, dateRange, formatDate } from "./date-model.js";
+import { fold } from "./viewer/search.js";
+
+export function prepareTimeline(data) {
+  const meta = data.meta || {};
+  const content = data.content || {};
+  const groups = new Map();
+  for (const group of content.groups || []) groups.set(group.id, group);
+
+  const tracks = (content.tracks || [])
+    .slice()
+    .sort(
+      (a, b) =>
+        Number(a.order || 0) - Number(b.order || 0) ||
+        String(a.name).localeCompare(String(b.name)),
+    );
+
+  let bounds;
+  const startYear = Number(meta.bounds && meta.bounds.start_year);
+  const endYear = Number(meta.bounds && meta.bounds.end_year);
+  if (Number.isFinite(startYear) && Number.isFinite(endYear) && startYear !== 0 && endYear !== 0) {
+    bounds = [astroYear(startYear), astroYear(endYear) + 1];
+  } else {
+    bounds = [1, 2];
+  }
+
+  const eventsByTrack = new Map(tracks.map((track) => [track.id, []]));
+  const trackById = new Map(tracks.map((track) => [track.id, track]));
+  const allEvents = [];
+  for (const raw of content.events || []) {
+    const track = trackById.get(raw.track_id);
+    if (!track) continue;
+    const startRange = dateRange(raw.start);
+    const endRange = raw.end ? dateRange(raw.end) : null;
+    const range = startRange
+      ? endRange
+        ? [startRange[0], Math.max(endRange[1], startRange[1])]
+        : startRange
+      : null;
+    const undated = !range;
+    const outside = range
+      ? range[0] < bounds[0] || range[1] > bounds[1]
+      : false;
+    const event = {
+      ...raw,
+      key: raw.id,
+      track,
+      trackId: raw.track_id,
+      range,
+      sortStart: range ? range[0] : Infinity,
+      nominal: range ? (range[0] + range[1]) / 2 : null,
+      undated,
+      outside,
+    };
+    event.searchText = fold(
+      [
+        raw.title,
+        raw.description,
+        track.name,
+        ...(Array.isArray(raw.tags) ? raw.tags : []),
+        formatDate(raw.start, { short: true }),
+      ].join(" "),
+    );
+    eventsByTrack.get(track.id).push(event);
+    allEvents.push(event);
+  }
+
+  for (const list of eventsByTrack.values()) {
+    list.sort((a, b) => a.sortStart - b.sortStart);
+  }
+  allEvents.sort((a, b) => a.sortStart - b.sortStart);
+
+  return {
+    meta,
+    tracks,
+    groups,
+    eventsByTrack,
+    events: allEvents,
+    undated: allEvents.filter((event) => event.undated),
+    outside: allEvents.filter((event) => !event.undated && event.outside),
+    bounds,
+    trackSpan: (track) => {
+      if (!track.start) return null;
+      const start = dateRange(track.start);
+      if (!start) return null;
+      const end = track.end ? dateRange(track.end) : null;
+      return end ? [start[0], Math.max(end[1], start[0])] : [start[0], start[1]];
+    },
+  };
+}
+
+export function eventDateLabel(event) {
+  return formatDate(event && event.start);
+}
+
+export function eventReference(event) {
+  const source = event && event.source;
+  if (!source || !source.url) return null;
+  return source;
+}

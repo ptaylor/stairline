@@ -18,28 +18,30 @@ guess as a fact.
 
 ## Status
 
-**Foundation implemented; LLM creation and the interactive viewer are next.**
-The repository now has a local FastAPI server, durable JSON storage under
+**Timeline library and interactive canvas viewer implemented; LLM creation is
+next.** The repository has a local FastAPI server, durable JSON storage under
 `~/.local/state/stairline`, a timeline library (list, search, sort, edit
 name/description, delete with confirmation), a settings screen, an LLM metadata
-screen, and a read-only preview of stored tracks and events. `REQUIREMENTS.md`
-is at the root and is the source of truth for **what** the app must do.
+screen, and an interactive canvas timeline with zoom presets, panning, search,
+event details, reference links, group collapse and a list/table view. It was
+exercised with an 80-track/800-event fixture. `REQUIREMENTS.md` is at the root
+and is the source of truth for **what** the app must do.
 
 Known gaps:
 
 - The requirements-gathering chat, OpenRouter client, generation jobs and
   review/save flow are not implemented yet.
 - The create prompt and the review warning for a missing event reference are
-  part of the LLM milestone; the event schema, counts and preview already carry
-  references and show "No reference" plainly.
-- The interactive canvas viewer is a read-only preview; pan/zoom/search and the
-  accessible table are not built yet.
+  part of the LLM milestone; the event schema, counts, details and table already
+  show a missing reference plainly.
+- The viewer has no minimap/overview strip and no dedicated undated/outside
+  trays; those events are counted in the summary and listed in the table.
 - `stairline --demo` is accepted by the launcher but not implemented; do not
   document it until it works.
 - The settings screen can store model slugs, effort, limits and prompt
   overrides, but no model call uses them yet.
-- There is no headless-browser suite; the screens were checked manually in
-  Chrome at desktop and 390 px widths.
+- There is no committed headless-browser suite; the viewer was checked through
+  Chrome DevTools Protocol at desktop and 390 px, in light and dark.
 - The icon is The Strata; the six directions explored while choosing it are
   kept in `icons/proposals/`. The icon set is wired into the shell and favicon.
 
@@ -52,7 +54,7 @@ because a documented command that fails is worse than a missing one.
 ./install.sh              # create .venv, install deps, link ~/bin/stairline
 stairline                 # 127.0.0.1:47832, opens the browser
 .venv/bin/pytest -q       # backend tests; no real API calls
-node --test test/*.test.js  # source-level frontend checks
+node --test test/*.test.js  # pure frontend tests and source checks
 ./tools/make-icons.sh     # regenerate icons/*.png from icons/icon.svg
 ```
 
@@ -79,10 +81,12 @@ node --test test/*.test.js  # source-level frontend checks
 | `settings.example.json` | Settings template with empty model slugs and no key. |
 | `.env.example` | `OPENROUTER_API_KEY` placeholder only. |
 | `index.html`, `app.js`, `styles.css` | The shell, hash router and design-system tokens. |
-| `js/` | ES modules: API, router, UI helpers, theme, screens. No build step. |
+| `js/` | ES modules: API, router, UI helpers, theme, screens, historical dates and the pure viewer modules. No build step. |
+| `js/date-model.js`, `js/timeline-model.js` | Pure historical-date and timeline-normalisation/search helpers. |
+| `js/viewer/` | Pure geometry, ticks, layout, search and table modules; `render.js` is the only canvas drawing code. |
 | `package.json` | `"type": "module"` for `node --test`; no dependencies. |
 | `tests/` | pytest: config, dates, storage and the HTTP boundary. |
-| `test/` | Node source-level checks for the frontend. |
+| `test/` | Node tests for the pure frontend modules plus source-level security checks. |
 | `icons/icon.svg` | The chosen Strata mark and the single source of every app icon size. Flat fills only. |
 | `icons/icon-64.png`, `icon-192.png`, `icon-256.png`, `icon-512.png` | Rasterised app icons. |
 | `icons/apple-touch-icon.png` | 180 px, full-bleed for iOS. |
@@ -161,6 +165,29 @@ disagree.
     an inline script or a third-party resource.
 - **Docs**: [MDN Web Docs](https://developer.mozilla.org/) ·
   [ES modules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules)
+
+### Canvas 2D (timeline plot)
+
+- **Role**: the timeline plot in `js/viewer/render.js`: axis, lanes,
+  lifespan bars, point/span events, uncertainty cues, density marks, labels and
+  selection. It is not a charting library; geometry, ticks, layout and search
+  stay pure and testable.
+- **Version**: the browser's native `CanvasRenderingContext2D`; no dependency.
+- **Best Practices**:
+  - Size the backing store to `devicePixelRatio`, draw in CSS pixels, and
+    coalesce redraws into `requestAnimationFrame`.
+  - Render only visible lanes, use density marks at far zoom and cap labels
+    (~120 desktop, ~40 phone). Never create a DOM node per event.
+  - Keep hit boxes separate from visible marks; hit-test the layout, not the
+    canvas pixels.
+  - Read colours from the CSS tokens (`resolveColors`) so light/dark stays one
+    source of truth. Never hard-code a palette in the drawing code.
+  - The canvas is not the only representation: keep the event details, the
+    list/table view and keyboard controls in step. Undated and out-of-range
+    events are counted and listed, never clamped onto the axis.
+  - Respect `prefers-reduced-motion`; the viewer's pan/zoom is direct, and any
+    future animation must be optional.
+- **Docs**: [MDN Canvas API](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API)
 
 ### Python 3.11+
 
