@@ -232,11 +232,18 @@ function metadataScreen(data, timelineId) {
   const calls = Array.isArray(llm.calls) ? llm.calls : [];
   const elapsed = callsElapsed(calls);
   const totals = usageTotals(calls);
-  const totalsText = [
-    `elapsed ${elapsed || "—"}`,
-    `tokens ${totals.tokens !== null ? formatTokens(totals.tokens) : "—"}`,
-    `cost ${totals.cost !== null ? formatCost(totals.cost) : "—"}`,
-  ].join(" · ");
+  const totalsLine = el(
+    "p",
+    { class: "llm-totals" },
+    el("span", { class: "llm-totals-label", text: "All LLM calls" }),
+    el("span", { text: `elapsed ${elapsed || "—"}` }),
+    el("span", {
+      text: `tokens ${totals.tokens !== null ? formatTokens(totals.tokens) : "—"}`,
+    }),
+    el("span", {
+      text: `cost ${totals.cost !== null ? formatCost(totals.cost) : "—"}`,
+    }),
+  );
 
   return el(
     "section",
@@ -267,9 +274,7 @@ function metadataScreen(data, timelineId) {
       el("span", { text: `updated ${formatTimestamp(meta.updated_at)}` }),
     ),
     el("h2", { text: "LLM calls" }),
-    calls.length
-      ? el("p", { class: "llm-totals", text: `All LLM calls · ${totalsText}` })
-      : null,
+    calls.length ? totalsLine : null,
     calls.length
       ? el(
           "div",

@@ -329,8 +329,9 @@ async def security_and_cache_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     response.headers["X-Frame-Options"] = "DENY"
-    if request.url.path == "/" or request.url.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-cache"
+    # Local modules are edited in place; never let a browser reuse a stale
+    # app.js or js/** response after a reload.
+    response.headers["Cache-Control"] = "no-cache"
     return response
 
 

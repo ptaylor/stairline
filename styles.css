@@ -542,10 +542,26 @@ details[open] > .call-summary .call-chevron {
 }
 .call-duration + .call-usage { margin-left: 0; }
 .llm-totals {
-  margin: -.2rem 0 .8rem;
-  color: var(--muted);
-  font-size: .8rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem 1rem;
+  margin: 0 0 1rem;
+  padding: .55rem .8rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--gold);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .84rem;
   font-variant-numeric: tabular-nums;
+}
+.llm-totals-label {
+  color: var(--muted);
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
 }
 .call-body { padding-top: .7rem; }
 .call-body h3 {

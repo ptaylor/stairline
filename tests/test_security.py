@@ -54,6 +54,9 @@ def test_security_headers(client):
     assert response.headers["referrer-policy"] == "no-referrer"
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["cache-control"] == "no-cache"
+    script = client.get("/js/screens/metadata.js")
+    assert script.status_code == 200
+    assert script.headers["cache-control"] == "no-cache"
 
 
 def test_foreign_origin_is_rejected(client):

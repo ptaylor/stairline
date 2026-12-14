@@ -380,11 +380,16 @@ async function main() {
       (await page.evaluate("document.querySelectorAll('.llm-call .call-chevron').length")) >= 2,
       "each call has an explicit expansion chevron",
     );
-    assert.match(
-      await page.evaluate("document.querySelector('.llm-totals').textContent"),
-      /elapsed .* tokens .* cost/,
-      "the totals line shows elapsed time, tokens and cost",
+    const totalsText = await page.evaluate(
+      "document.querySelector('.llm-totals').textContent",
     );
+    for (const label of ["All LLM calls", "elapsed", "tokens", "cost"]) {
+      assert.match(
+        totalsText,
+        new RegExp(label),
+        "the totals line shows elapsed time, tokens and cost",
+      );
+    }
     assert.ok(
       (await page.evaluate("document.querySelectorAll('.llm-call .call-usage').length")) >= 2,
       "each collapsed header shows tokens and cost",

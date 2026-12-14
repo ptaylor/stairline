@@ -175,7 +175,10 @@ Open a timeline from the list to see its canvas.
   onto the axis.
 - Tracks are packed into rows: when one lifespan ends, another can begin in the
   same row. Each track's name sits immediately to the left of its own line, so
-  the canvas has no permanent left-hand track list and uses the full width.
+  the canvas has no permanent left-hand track list and uses the full width. A
+  track with a start but no end runs to the timeline's end (an ongoing company
+  or network); a theme with no lifespan is drawn as a dashed line between its
+  first and last dated event, so no track becomes an invisible point.
 - Click a track's name to open its details in a popover above the name. The row
   expands so every event on that track gets a label above or below the line,
   with an angled leader line back to the event; click the name again or press
@@ -206,7 +209,7 @@ Open a timeline from the list to see its canvas.
 
 ```sh
 .venv/bin/pytest -q             # backend: 60 tests, no real API calls
-node --test test/*.test.js      # pure frontend tests and source checks (26)
+node --test test/*.test.js      # pure frontend tests and source checks (27)
 node tools/browser-check.mjs    # headless Chrome demo walkthrough (no key)
 ```
 
