@@ -953,6 +953,15 @@ details[open] > .call-summary .call-chevron {
   background: var(--surface);
 }
 .viewer-table-grid { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.viewer-table-subhead {
+  margin: 1.2rem 0 .35rem;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
 .viewer-table-grid caption {
   padding: .3rem 0 .6rem;
   color: var(--muted);

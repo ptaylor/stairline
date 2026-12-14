@@ -47,6 +47,7 @@ export function layoutViewer({
   scrollTop = 0,
   selectedKey = null,
   selectedTrackKey = null,
+  selectedLinkKey = null,
   hoverKey = null,
   searchKeys = new Set(),
   searchTrackKeys = new Set(),
@@ -59,8 +60,11 @@ export function layoutViewer({
   const marks = [];
   const labels = [];
   const trackLabels = [];
+  const linkLabels = [];
   const hitBoxes = [];
   const trackHitBoxes = [];
+  const linkHitBoxes = [];
+  const trackGeometry = new Map();
   const candidates = [];
   let visibleEventCount = 0;
 
@@ -123,6 +127,8 @@ export function layoutViewer({
     const screenY = axisHeight + rowY - scrollTop;
     const visible =
       screenY + rowHeight > axisHeight - overscan && screenY < height + overscan;
+    const centerY = screenY + rowHeight / 2;
+    trackGeometry.set(track.id, { screenY, centerY, rowHeight, visible });
     if (!visible) continue;
     const isTrackSelected = track.id === selectedTrackKey;
     const isTrackSearch = searchTrackKeys.has(track.id);
@@ -140,7 +146,6 @@ export function layoutViewer({
       x1: Math.max(0, extentX1 - 6),
       x2: Math.min(width, extentX2 + 6),
     });
-    const centerY = screenY + rowHeight / 2;
     const visibleEvents = eventsInView(track);
     visibleEventCount += visibleEvents.length;
 
@@ -294,6 +299,53 @@ export function layoutViewer({
     }
   }
 
+  for (const link of prepared.links || []) {
+    const fromGeom = trackGeometry.get(link.from_track);
+    const toGeom = trackGeometry.get(link.to_track);
+    if (!fromGeom || !toGeom || !fromGeom.visible || !toGeom.visible) continue;
+    if (link.range[1] < view.start || link.range[0] > view.end) continue;
+    const x = xFor(link.nominal, view, plotWidth, gutter);
+    if (x < 0 || x > width) continue;
+    const toX = Math.max(0, Math.min(width - 2, x + 10));
+    const fromY = fromGeom.centerY;
+    const toY = toGeom.centerY;
+    const selected = link.key === selectedLinkKey;
+    marks.push({
+      type: "link",
+      link,
+      fromX: x,
+      fromY,
+      toX,
+      toY,
+      x,
+      y: (fromY + toY) / 2,
+      color: link.toTrack.color,
+      selected,
+    });
+    linkHitBoxes.push({
+      x: Math.min(x, toX) - 10,
+      y: Math.min(fromY, toY) - 10,
+      w: Math.abs(toX - x) + 20,
+      h: Math.max(24, Math.abs(toY - fromY) + 20),
+      link,
+    });
+    const text = link.label || (link.type === "merge" ? "Merge" : "Split");
+    const labelWidth = Math.min(180, text.length * 6.2 + 14);
+    let lx = Math.max(4, Math.min(width - labelWidth - 4, x + 14));
+    const ly = Math.max(axisHeight + 10, Math.min(height - 10, (fromY + toY) / 2));
+    let box = { x: lx, y: ly - 10, w: labelWidth, h: 14 };
+    for (let guard = 0; guard < 4; guard += 1) {
+      const blocker = placed.find((other) => overlap(other, box));
+      if (!blocker) break;
+      lx = blocker.x + blocker.w + 6;
+      box = { x: lx, y: ly - 10, w: labelWidth, h: 14 };
+    }
+    if (lx + labelWidth <= width - 4 && !placed.some((other) => overlap(other, box))) {
+      linkLabels.push({ x: lx, y: ly, text, link, width: labelWidth, selected });
+      placed.push(box);
+    }
+  }
+
   candidates.sort((a, b) => b.priority - a.priority || a.mark.x - b.mark.x);
   for (const candidate of candidates) {
     if (labels.length >= maxLabels) break;
@@ -346,8 +398,10 @@ export function layoutViewer({
     marks,
     labels,
     trackLabels,
+    linkLabels,
     hitBoxes,
     trackHitBoxes,
+    linkHitBoxes,
     groupHitBoxes: [],
     totalHeight: Math.max(1, runningHeight),
     plotWidth,
@@ -363,6 +417,12 @@ export function hitTest(layout, x, y) {
     const box = layout.hitBoxes[index];
     if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) {
       return { event: box.event, track: box.track, box };
+    }
+  }
+  for (let index = layout.linkHitBoxes.length - 1; index >= 0; index -= 1) {
+    const box = layout.linkHitBoxes[index];
+    if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) {
+      return { link: box.link, box };
     }
   }
   for (let index = layout.trackHitBoxes.length - 1; index >= 0; index -= 1) {

@@ -66,6 +66,27 @@ test("search matches titles, descriptions, track names and accents", () => {
   assert.deepEqual(searchEvents(prepared, "nothing"), []);
 });
 
+test("prepareTimeline indexes merge and split links with both endpoints", () => {
+  const data = sampleData();
+  data.content.links = [
+    {
+      id: "l1",
+      type: "merge",
+      from_track: "t2",
+      to_track: "t1",
+      date: { year: 1750, precision: "year" },
+      label: "Mozart merged into Bach",
+    },
+  ];
+  const prepared = prepareTimeline(data);
+  assert.equal(prepared.links.length, 1);
+  assert.equal(prepared.links[0].fromTrack.id, "t2");
+  assert.equal(prepared.links[0].toTrack.id, "t1");
+  assert.equal(prepared.links[0].range[0], 1750);
+  assert.equal(prepared.linksByTrack.get("t1").length, 1);
+  assert.equal(prepared.linksByTrack.get("t2").length, 1);
+});
+
 test("track search matches the track directly, including accents", () => {
   const prepared = prepareTimeline(sampleData());
   assert.deepEqual(searchTracks(prepared, "bach").map((t) => t.id), ["t1"]);

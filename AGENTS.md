@@ -421,6 +421,12 @@ Rules:
   review and counted in the viewer summary. The create prompt asks for the
   lifespan, and normalisation may recover it from a clearly labelled birth or
   death event the model already supplied; it never invents the dates.
+- **Merges and splits are links, not invented events.** A company acquired by
+  another, or split out of another, is a dated link between two track ids
+  (`merge` from the disappearing track to the continuing one; `split` from the
+  parent to the new track). The viewer draws it as a directional connector,
+  the List view lists it, and details show its reference. Never turn a merger
+  into a prose event titled "merged".
 - **Dates are their own type.** Do not use JavaScript's `Date` as the storage
   type for historical dates: it cannot represent BCE years reliably and applies
   a time zone to a date that has none. Store year/month/day (and an explicit

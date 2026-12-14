@@ -23,6 +23,7 @@ from models import (
     Bounds,
     Event,
     Group,
+    Link,
     Source,
     TimelineContent,
     Track,
@@ -466,20 +467,20 @@ def _parse_date(raw: Any, label: str, warnings: list[str]) -> HistoricalDate | N
         return None
 
 
-def _parse_source(raw: Any, warnings: list[str]) -> Source | None:
+def _parse_source(raw: Any, warnings: list[str], subject: str = "An event") -> Source | None:
     if raw is None:
-        warnings.append("An event had no reference.")
+        warnings.append(f"{subject} had no reference.")
         return None
     if not isinstance(raw, dict):
-        warnings.append("An event had an unusable reference.")
+        warnings.append(f"{subject} had an unusable reference.")
         return None
     if not raw.get("url"):
-        warnings.append("An event's reference had no URL.")
+        warnings.append(f"{subject}'s reference had no URL.")
         return None
     try:
         return Source.model_validate(raw)
     except (ValidationError, ValueError):
-        warnings.append("An event's reference URL was invalid and was removed.")
+        warnings.append(f"{subject}'s reference URL was invalid and was removed.")
         return None
 
 
@@ -684,11 +685,70 @@ def normalise_timeline(
             "famous figures may be under-filled."
         )
 
+    raw_links = data.get("links") if isinstance(data.get("links"), list) else []
+    if len(raw_links) > 1000:
+        raise TimelineValidationError("The answer contained more than 1000 merge/split links.")
+    links: list[Link] = []
+    for index, raw in enumerate(raw_links):
+        if not isinstance(raw, dict):
+            continue
+        kind = str(raw.get("type") or "").strip().lower()
+        if kind not in {"merge", "split"}:
+            warnings.append("A link had an unknown type and was dropped.")
+            continue
+        from_raw = raw.get("from_track", raw.get("from"))
+        to_raw = raw.get("to_track", raw.get("to"))
+        from_id = track_map.get(str(from_raw)) if from_raw is not None else None
+        to_id = track_map.get(str(to_raw)) if to_raw is not None else None
+        if from_id is None or to_id is None:
+            warnings.append("A merge/split link referenced an unknown track and was dropped.")
+            continue
+        if from_id == to_id:
+            warnings.append("A merge/split link joined a track to itself and was dropped.")
+            continue
+        date = _parse_date(
+            raw.get("date") or raw.get("at") or raw.get("start"),
+            f"Link {index + 1}",
+            warnings,
+        )
+        if date is None or _date_span(date) is None:
+            warnings.append(f"Link {index + 1} had no usable date and was dropped.")
+            continue
+        label = raw.get("label") or raw.get("title")
+        label = label.strip()[:160] if isinstance(label, str) and label.strip() else None
+        description = raw.get("description")
+        description = (
+            description.strip()[:600]
+            if isinstance(description, str) and description.strip()
+            else None
+        )
+        source = _parse_source(
+            raw.get("source") or raw.get("reference"),
+            warnings,
+            "A merge/split link",
+        )
+        try:
+            link = Link(
+                id=f"l{len(links) + 1}",
+                type=kind,
+                from_track=from_id,
+                to_track=to_id,
+                date=date,
+                label=label,
+                description=description,
+                source=source,
+            )
+        except ValidationError:
+            warnings.append("A merge/split link was invalid and was dropped.")
+            continue
+        links.append(link)
+
     try:
         content = TimelineContent(
             tracks=tracks,
             groups=groups,
             events=events,
+            links=links,
         )
         content = TimelineContent.model_validate(content.model_dump(mode="json"))
     except ValidationError as exc:

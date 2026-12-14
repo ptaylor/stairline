@@ -99,6 +99,61 @@ def test_out_of_bounds_event_is_warned():
     assert any("outside the confirmed bounds" in warning for warning in warnings)
 
 
+def test_merge_and_split_links_are_normalised_and_validated():
+    data = raw_timeline()
+    data["tracks"].append(
+        {
+            "id": "t2",
+            "name": "A second company",
+            "start": {"year": 1700, "precision": "year"},
+            "end": {"year": 1727, "precision": "year"},
+        }
+    )
+    data["links"] = [
+        {
+            "id": "l1",
+            "type": "merge",
+            "from_track": "t2",
+            "to_track": "t1",
+            "date": {"year": 1727, "precision": "year"},
+            "label": "Second company absorbed",
+            "description": "The second company was absorbed into the first.",
+            "source": {"label": "Wikipedia", "url": "https://example.com/merge"},
+        },
+        {
+            "id": "l2",
+            "type": "split",
+            "from_track": "t1",
+            "to_track": "t2",
+            "date": {"year": 1727, "precision": "year"},
+            "source": {"label": "Wikipedia", "url": "https://example.com/split"},
+        },
+        {
+            "id": "l3",
+            "type": "merge",
+            "from_track": "missing",
+            "to_track": "t1",
+            "date": {"year": 1727, "precision": "year"},
+        },
+        {
+            "id": "l4",
+            "type": "merge",
+            "from_track": "t1",
+            "to_track": "t1",
+            "date": {"year": 1727, "precision": "year"},
+        },
+    ]
+    content, warnings = normalise(data)
+    assert len(content.links) == 2
+    assert content.links[0].type == "merge"
+    assert content.links[0].from_track == content.tracks[1].id
+    assert content.links[0].to_track == content.tracks[0].id
+    assert content.links[0].date.year == 1727
+    assert content.links[1].type == "split"
+    assert any("unknown track" in warning for warning in warnings)
+    assert any("itself" in warning for warning in warnings)
+
+
 def test_track_lifespan_is_recovered_from_birth_and_death_events():
     data = raw_timeline()
     data["tracks"][0].pop("start")

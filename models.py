@@ -171,6 +171,43 @@ class Event(BaseModel):
         return self
 
 
+class Link(BaseModel):
+    """A merge or split relationship between two tracks at a date.
+
+    ``merge``: the ``from_track`` ends into the ``to_track`` (B is acquired by A).
+    ``split``: the ``from_track`` gives rise to the ``to_track`` (A is split out
+    of C). The direction is always from the ending/newly-created side toward the
+    continuing side.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(min_length=1, max_length=40)
+    type: Literal["merge", "split"]
+    from_track: str = Field(min_length=1, max_length=40)
+    to_track: str = Field(min_length=1, max_length=40)
+    date: HistoricalDate
+    label: str | None = Field(default=None, max_length=160)
+    description: str | None = Field(default=None, max_length=600)
+    source: Source | None = None
+
+    @field_validator("label", "description", mode="before")
+    @classmethod
+    def _clean_text(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
+
+    @model_validator(mode="after")
+    def _check_link(self) -> "Link":
+        if self.from_track == self.to_track:
+            raise ValueError("a link must connect two different tracks")
+        if date_range(self.date) is None:
+            raise ValueError("a link needs a usable date")
+        return self
+
+
 class Counts(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -188,16 +225,20 @@ class TimelineContent(BaseModel):
     tracks: list[Track] = Field(default_factory=list, max_length=500)
     groups: list[Group] = Field(default_factory=list, max_length=200)
     events: list[Event] = Field(default_factory=list, max_length=5000)
+    links: list[Link] = Field(default_factory=list, max_length=1000)
 
     @model_validator(mode="after")
     def _check_references(self) -> "TimelineContent":
         track_ids = [track.id for track in self.tracks]
         group_ids = {group.id for group in self.groups}
         event_ids = [event.id for event in self.events]
+        link_ids = [link.id for link in self.links]
         if len(track_ids) != len(set(track_ids)):
             raise ValueError("track ids must be unique")
         if len(event_ids) != len(set(event_ids)):
             raise ValueError("event ids must be unique")
+        if len(link_ids) != len(set(link_ids)):
+            raise ValueError("link ids must be unique")
         if len(group_ids) != len(self.groups):
             raise ValueError("group ids must be unique")
         known_tracks = set(track_ids)
@@ -207,6 +248,9 @@ class TimelineContent(BaseModel):
         for event in self.events:
             if event.track_id not in known_tracks:
                 raise ValueError(f"event {event.id!r} references an unknown track")
+        for link in self.links:
+            if link.from_track not in known_tracks or link.to_track not in known_tracks:
+                raise ValueError(f"link {link.id!r} references an unknown track")
         return self
 
 

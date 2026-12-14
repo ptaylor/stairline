@@ -134,6 +134,12 @@ cost.
 After saving, timeline content is view-only; change the name or description from
 the list. To revise the events, create a new timeline.
 
+When one subject merges into another (a company acquires another) or splits away
+from another (a demerger or spin-off), the create prompt asks for a dated
+merge/split link between the two tracks. Links are drawn as directional
+connectors, can be clicked for their description and reference, and are listed
+in the List view.
+
 For a timeline of people, the create prompt asks for one track per person with
 birth and death as its lifespan; a living person ends at the current year. The
 viewer draws that as the line for the person. It also asks the model not to
@@ -170,6 +176,9 @@ Open a timeline from the list to see its canvas.
 - Click a track's line or name to highlight it and expand its row. Every event on
   that track gets a label above or below the line, with an angled leader line
   back to the event; click it again or press Escape to collapse.
+- Merge and split links appear as directional connectors between tracks; click
+  one for its date, description, source and the two tracks involved. The List
+  view also has a **Merge / split relationships** table.
 - Click an event for its date, certainty, description, reference link (or
   **No reference**) and importance.
 - **List view** is the accessible, text-only table of events, with a reference
@@ -192,8 +201,8 @@ Open a timeline from the list to see its canvas.
 ## Tests
 
 ```sh
-.venv/bin/pytest -q             # backend: 59 tests, no real API calls
-node --test test/*.test.js      # pure frontend tests and source checks (24)
+.venv/bin/pytest -q             # backend: 60 tests, no real API calls
+node --test test/*.test.js      # pure frontend tests and source checks (26)
 node tools/browser-check.mjs    # headless Chrome demo walkthrough (no key)
 ```
 

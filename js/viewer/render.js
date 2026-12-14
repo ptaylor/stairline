@@ -131,9 +131,39 @@ export function drawViewer(ctx, {
     ctx.restore();
   }
 
+  // Merge and split connectors between tracks.
+  for (const mark of layout.marks) {
+    if (mark.type !== "link") continue;
+    const color = trackColor(colors, mark.color);
+    const angle = Math.atan2(mark.toY - mark.fromY, mark.toX - mark.fromX);
+    const size = 6;
+    ctx.save();
+    ctx.strokeStyle = mark.selected ? colors.accent : color;
+    ctx.fillStyle = mark.selected ? colors.accent : color;
+    ctx.globalAlpha = mark.selected ? 1 : 0.75;
+    ctx.lineWidth = mark.selected ? 3 : 2;
+    ctx.beginPath();
+    ctx.moveTo(mark.fromX, mark.fromY);
+    ctx.lineTo(mark.toX, mark.toY);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(mark.toX, mark.toY);
+    ctx.lineTo(
+      mark.toX - size * Math.cos(angle - 0.45),
+      mark.toY - size * Math.sin(angle - 0.45),
+    );
+    ctx.lineTo(
+      mark.toX - size * Math.cos(angle + 0.45),
+      mark.toY - size * Math.sin(angle + 0.45),
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Density marks and individual events.
   for (const mark of layout.marks) {
-    if (mark.type === "track-span") continue;
+    if (mark.type === "track-span" || mark.type === "link") continue;
     if (mark.type === "density") {
       const barHeight = Math.min(17, 3 + mark.count * 1.4);
       ctx.save();
@@ -237,6 +267,24 @@ export function drawViewer(ctx, {
     ctx.fillRect(label.x - 2, label.y - 7, measured + 4, 14);
     ctx.restore();
     ctx.fillStyle = label.selected || label.search ? colors.accent : colors.ink;
+    ctx.fillText(text, label.x, label.y);
+  }
+
+  // Link labels.
+  ctx.font =
+    "600 11px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  for (const label of layout.linkLabels) {
+    const text = truncate(ctx, label.text, 180);
+    const measured = ctx.measureText(text).width;
+    ctx.save();
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = colors.surface;
+    roundedRect(ctx, label.x - 3, label.y - 8, measured + 6, 16, 4);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = label.selected ? colors.accent : colors.muted;
     ctx.fillText(text, label.x, label.y);
   }
 

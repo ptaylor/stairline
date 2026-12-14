@@ -132,6 +132,44 @@ function detailsForTrack(track, prepared) {
   );
 }
 
+function detailsForLink(link) {
+  const heading = link.label || (link.type === "merge" ? "Merge" : "Split");
+  const direction =
+    link.type === "merge"
+      ? `${link.fromTrack.name} merged into ${link.toTrack.name}`
+      : `${link.toTrack.name} split from ${link.fromTrack.name}`;
+  const reference =
+    link.source && /^https?:\/\//i.test(link.source.url)
+      ? el("a", {
+          href: link.source.url,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: link.source.label || "Reference",
+        })
+      : el("span", { class: "preview-unreferenced", text: "No reference" });
+  return el(
+    "div",
+    { class: "viewer-details-inner" },
+    el(
+      "div",
+      { class: "viewer-details-head" },
+      el("h2", { text: heading }),
+      el("button", {
+        class: "btn btn-quiet",
+        type: "button",
+        text: "Close",
+        onclick: (click) => click.target.closest(".viewer-details").hidden = true,
+      }),
+    ),
+    el("p", {
+      class: "viewer-details-meta",
+      text: `${link.type === "merge" ? "Merge" : "Split"} · ${formatDate(link.date)} · ${direction}`,
+    }),
+    link.description ? el("p", { text: link.description }) : null,
+    el("p", { class: "viewer-details-reference" }, "Reference: ", reference),
+  );
+}
+
 export function mountViewer(data, timelineId, root, options = {}) {
   const prepared = prepareTimeline(data);
   const dataBounds = prepared.bounds;
@@ -142,6 +180,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
   let view = fitView(viewBounds);
   let selectedKey = null;
   let selectedTrackKey = null;
+  let selectedLinkKey = null;
   let hoverKey = null;
   let query = "";
   let matches = [];
@@ -431,6 +470,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
       scrollTop: scroller.scrollTop,
       selectedKey,
       selectedTrackKey,
+      selectedLinkKey,
       hoverKey,
       searchKeys: new Set(matches.map((event) => event.key)),
       searchTrackKeys: new Set(trackMatches.map((track) => track.id)),
@@ -473,6 +513,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     if (!event) return;
     selectedKey = event.key;
     selectedTrackKey = event.track ? event.track.id : null;
+    selectedLinkKey = null;
     if (center && event.nominal !== null && event.nominal !== undefined) {
       if (event.undated || event.outside || event.nominal < view.start || event.nominal > view.end) {
         const size = Math.max(10, Math.min(span(view), 40));
@@ -494,6 +535,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     const collapse = selectedTrackKey === track.id;
     selectedTrackKey = collapse ? null : track.id;
     selectedKey = null;
+    selectedLinkKey = null;
     clear(details);
     if (!collapse) {
       details.append(detailsForTrack(track, prepared));
@@ -504,10 +546,22 @@ export function mountViewer(data, timelineId, root, options = {}) {
     redraw();
   }
 
+  function selectLink(link) {
+    if (!link) return;
+    selectedLinkKey = link.key;
+    selectedKey = null;
+    selectedTrackKey = null;
+    clear(details);
+    details.append(detailsForLink(link));
+    details.hidden = false;
+    redraw();
+  }
+
   function focusTrack(track) {
     if (!track) return;
     selectedTrackKey = track.id;
     selectedKey = null;
+    selectedLinkKey = null;
     clear(details);
     details.append(detailsForTrack(track, prepared));
     details.hidden = false;
@@ -789,6 +843,8 @@ export function mountViewer(data, timelineId, root, options = {}) {
     const hit = hitTest(currentLayout, event.clientX - rect.left, event.clientY - rect.top);
     if (hit && hit.event) {
       selectEvent(hit.event);
+    } else if (hit && hit.link) {
+      selectLink(hit.link);
     } else if (hit && hit.track) {
       selectTrack(hit.track);
     }
@@ -908,6 +964,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
         matchIndex = 0;
         selectedKey = null;
         selectedTrackKey = null;
+        selectedLinkKey = null;
         details.hidden = true;
         renderResults();
         scheduleRedraw();

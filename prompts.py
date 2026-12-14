@@ -92,7 +92,8 @@ Return exactly one JSON object with these keys:
       "source": {"label": "Wikipedia", "url": "https://en.wikipedia.org/wiki/Johann_Sebastian_Bach"},
       "tags": ["death"]
     }
-  ]
+  ],
+  "links": []
 }
 
 Rules:
@@ -119,6 +120,18 @@ Rules:
   work is in another form (for example a play or poem by a novelist), include it
   and label the form in the tags. Do not pad with trivia; spend the event budget
   on the figures the brief is really about.
+- A merge or split is a relationship between two existing tracks, not an event
+  with a made-up title. Add it to "links":
+  {"id": "l1", "type": "merge", "from_track": "t2", "to_track": "t1",
+   "date": {"year": 2001, "precision": "year", "certainty": "exact"},
+   "label": "B acquired by A", "description": "one plain sentence",
+   "source": {"label": "Wikipedia", "url": "https://en.wikipedia.org/wiki/..."}}
+  Type "merge" means from_track ends into to_track (Company B is bought by
+  Company A: from B to A). Type "split" means to_track separates from
+  from_track (Company A is split out of Company C: from C to A). Set the
+  disappearing track's end (merge) or the new track's start (split) to the link
+  date, and keep the continuing track running. Use a real date and source; do
+  not invent a merger or a URL. Omit links when the subject has none.
 - Every event MUST include a source with a stable http or https URL. Do not
   fabricate a URL. If you do not know a reliable reference, omit the event.
 - Dates are objects: {"year": 1727, "month": 3, "day": 21, "precision":

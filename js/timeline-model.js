@@ -72,12 +72,35 @@ export function prepareTimeline(data) {
   }
   allEvents.sort((a, b) => a.sortStart - b.sortStart);
 
+  const links = [];
+  const linksByTrack = new Map(tracks.map((track) => [track.id, []]));
+  for (const raw of content.links || []) {
+    const fromTrack = trackById.get(raw.from_track);
+    const toTrack = trackById.get(raw.to_track);
+    const range = raw.date ? dateRange(raw.date) : null;
+    if (!fromTrack || !toTrack || !range) continue;
+    const link = {
+      ...raw,
+      key: raw.id,
+      fromTrack,
+      toTrack,
+      range,
+      nominal: (range[0] + range[1]) / 2,
+      outside: range[0] < bounds[0] || range[1] > bounds[1],
+    };
+    links.push(link);
+    linksByTrack.get(fromTrack.id).push(link);
+    linksByTrack.get(toTrack.id).push(link);
+  }
+
   return {
     meta,
     tracks,
     groups,
     eventsByTrack,
     events: allEvents,
+    links,
+    linksByTrack,
     undated: allEvents.filter((event) => event.undated),
     outside: allEvents.filter((event) => !event.undated && event.outside),
     bounds,

@@ -15,6 +15,12 @@ export function renderTable(container, prepared, query = "") {
       rows.push({ track, event });
     }
   }
+  const linkRows = (prepared.links || []).filter((link) => {
+    if (!folded) return true;
+    return fold(
+      `${link.label || ""} ${link.description || ""} ${link.fromTrack.name} ${link.toTrack.name} ${link.type}`,
+    ).includes(folded);
+  });
 
   let limit = Number(container.dataset.limit || PAGE);
   if (!Number.isFinite(limit) || limit < PAGE) limit = PAGE;
@@ -86,7 +92,56 @@ export function renderTable(container, prepared, query = "") {
         },
       }),
     );
-  } else if (!rows.length) {
+  } else if (!rows.length && !linkRows.length) {
     container.append(el("p", { class: "field-hint", text: "No events match." }));
+  }
+
+  if (linkRows.length) {
+    container.append(
+      el("h3", {
+        class: "viewer-table-subhead",
+        text: `Merge / split relationships (${linkRows.length})`,
+      }),
+    );
+    const linkTable = el("table", { class: "viewer-table-grid" });
+    const linkHead = el("thead");
+    linkHead.append(
+      el(
+        "tr",
+        {},
+        el("th", { scope: "col", text: "Type" }),
+        el("th", { scope: "col", text: "From" }),
+        el("th", { scope: "col", text: "To" }),
+        el("th", { scope: "col", text: "Date" }),
+        el("th", { scope: "col", text: "Description" }),
+        el("th", { scope: "col", text: "Reference" }),
+      ),
+    );
+    const linkBody = el("tbody");
+    for (const link of linkRows) {
+      const reference =
+        link.source && link.source.url
+          ? el("a", {
+              href: link.source.url,
+              target: "_blank",
+              rel: "noopener noreferrer",
+              text: link.source.label || "Reference",
+            })
+          : el("span", { class: "preview-unreferenced", text: "No reference" });
+      linkBody.append(
+        el(
+          "tr",
+          {},
+          el("th", { scope: "row", text: link.type === "merge" ? "Merge" : "Split" }),
+          el("td", { text: link.fromTrack.name }),
+          el("td", { text: link.toTrack.name }),
+          el("td", { text: formatDate(link.date, { short: true }) }),
+          el("td", { text: [link.label, link.description].filter(Boolean).join(" — ") }),
+          el("td", {}, reference),
+        ),
+      );
+    }
+    linkTable.append(linkHead, linkBody);
+    container.append(linkTable);
   }
 }

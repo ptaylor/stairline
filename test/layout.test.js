@@ -97,6 +97,26 @@ test("selecting a track expands its row and gives its labels leaders", () => {
   assert.ok(result.labels.some((label) => label.leader && label.track.id === "t1"));
 });
 
+test("merge and split links draw between tracks and are hit-testable", () => {
+  const data = smallData();
+  data.content.links = [
+    {
+      id: "l1",
+      type: "merge",
+      from_track: "t2",
+      to_track: "t1",
+      date: { year: 1750, precision: "year" },
+      label: "B into A",
+    },
+  ];
+  const result = layout(prepareTimeline(data));
+  assert.equal(result.linkHitBoxes.length, 1);
+  assert.ok(result.marks.some((mark) => mark.type === "link"));
+  const box = result.linkHitBoxes[0];
+  const hit = hitTest(result, box.x + box.w / 2, box.y + box.h / 2);
+  assert.ok(hit && hit.link && hit.link.id === "l1");
+});
+
 test("a dense track becomes density marks rather than individual marks", () => {
   const events = Array.from({ length: 300 }, (_, index) => ({
     id: `e${index}`,
