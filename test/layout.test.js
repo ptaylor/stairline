@@ -64,7 +64,7 @@ function layout(prepared, overrides = {}) {
 test("layout packs tracks, keeps labels at line starts and builds hit boxes", () => {
   const prepared = prepareTimeline(smallData());
   const result = layout(prepared);
-  assert.equal(result.totalHeight, 88);
+  assert.equal(result.totalHeight, 108);
   assert.equal(result.rows.length, 2);
   assert.equal(result.rows[0].type, "track");
   assert.ok(result.marks.some((mark) => mark.type === "track-span"));
@@ -83,7 +83,7 @@ test("a track row is reused after the previous lifespan ends", () => {
   data.content.tracks[1].start = { year: 1710, precision: "year" };
   data.content.tracks[1].end = { year: 1800, precision: "year" };
   const result = layout(prepareTimeline(data));
-  assert.equal(result.totalHeight, 44);
+  assert.equal(result.totalHeight, 64);
   assert.equal(result.rows.length, 2);
   assert.equal(result.rows[0].lane, result.rows[1].lane);
 });
@@ -93,7 +93,7 @@ test("selecting a track expands its row and gives its labels leaders", () => {
   const selectedRow = result.rows.find((row) => row.track.id === "t1");
   assert.ok(selectedRow && selectedRow.selected);
   assert.ok(selectedRow.height > 44);
-  assert.ok(result.totalHeight > 88);
+  assert.ok(result.totalHeight > 108);
   assert.ok(result.labels.some((label) => label.leader && label.track.id === "t1"));
 });
 

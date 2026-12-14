@@ -44,6 +44,7 @@ export function layoutViewer({
   height,
   axisHeight,
   laneHeight,
+  topPadding = 20,
   scrollTop = 0,
   selectedKey = null,
   selectedTrackKey = null,
@@ -60,6 +61,7 @@ export function layoutViewer({
   const marks = [];
   const labels = [];
   const trackLabels = [];
+  const trackLabelHitBoxes = [];
   const linkLabels = [];
   const hitBoxes = [];
   const trackHitBoxes = [];
@@ -113,7 +115,7 @@ export function layoutViewer({
     selectedEntry && lane === selectedEntry.lane ? expandedHeight : laneHeight,
   );
   const laneOffsets = [];
-  let runningHeight = 0;
+  let runningHeight = topPadding;
   for (const height of laneHeights) {
     laneOffsets.push(runningHeight);
     runningHeight += height;
@@ -263,37 +265,55 @@ export function layoutViewer({
       }
     }
 
-    // The track name is a label at the start of its own line, not a row in a
-    // fixed gutter. It sits just above the line and claims its box before event
-    // labels are placed.
+    // The track name sits immediately to the left of its own line. It claims
+    // its box before event labels and link labels are placed.
     if (entry.start <= view.end && entry.end >= view.start) {
       const text = track.name;
-      const labelWidth = Math.min(220, text.length * 6.2 + 10);
+      const desired = Math.min(240, text.length * 6.8 + 14);
       const startX = xFor(Math.max(entry.start, view.start), view, plotWidth, gutter);
-      let x = Math.max(4, Math.min(width - labelWidth - 4, startX + 4));
-      const y = centerY - 10;
+      const startedBeforeView = entry.start < view.start;
+      const y = centerY;
       if (y - 8 > axisHeight) {
-        let box = { x, y: y - 10, w: labelWidth, h: 14 };
-        // Two tracks can share a row when their lifespans do not overlap, but
-        // their names can still be close together. Move the later name right
-        // until it clears the earlier one; drop it only if there is no room.
-        for (let guard = 0; guard < 8; guard += 1) {
-          const blocker = placed.find((other) => overlap(other, box));
-          if (!blocker) break;
-          x = blocker.x + blocker.w + 6;
-          box = { x, y: y - 10, w: labelWidth, h: 14 };
+        let minX = 4;
+        if (!startedBeforeView) {
+          for (const other of placed) {
+            if (other.y + other.h + 4 < y - 8 || other.y > y + 8 + 4) continue;
+            minX = Math.max(minX, other.x + other.w + 6);
+          }
         }
-        if (x + labelWidth <= width - 4 && !placed.some((other) => overlap(other, box))) {
-          trackLabels.push({
-            x,
-            y,
-            text,
-            track,
-            width: labelWidth,
-            selected: isTrackSelected,
-            search: isTrackSearch,
-          });
-          placed.push(box);
+        const available = startedBeforeView ? desired : Math.max(0, startX - 6 - minX);
+        let labelWidth = Math.min(desired, available || 0);
+        let atLeftEdge = startedBeforeView;
+        if (labelWidth < 12 && startX < 60) {
+          // No padding on the left (for example a fixture fitted exactly to its
+          // bounds): keep the name visible at the edge rather than dropping it.
+          labelWidth = desired;
+          atLeftEdge = true;
+        }
+        if (labelWidth >= 12) {
+          const x = atLeftEdge
+            ? 4
+            : Math.max(minX, startX - 6 - labelWidth);
+          const box = { x, y: y - 8, w: labelWidth, h: 16 };
+          if (x + labelWidth <= width - 4 && !placed.some((other) => overlap(other, box))) {
+            trackLabels.push({
+              x,
+              y,
+              text,
+              track,
+              width: labelWidth,
+              selected: isTrackSelected,
+              search: isTrackSearch,
+            });
+            trackLabelHitBoxes.push({
+              x,
+              y: y - 8,
+              w: labelWidth,
+              h: 16,
+              track,
+            });
+            placed.push(box);
+          }
         }
       }
     }
@@ -365,7 +385,7 @@ export function layoutViewer({
       const step = belowFirst ? 18 : -18;
       positions = Array.from({ length: 14 }, (_, tier) => base + tier * step);
     } else {
-      positions = [candidate.centerY + 18, candidate.centerY - 10];
+      positions = [candidate.centerY + 22, candidate.centerY - 22];
     }
     let chosen = null;
     for (const y of positions) {
@@ -398,6 +418,7 @@ export function layoutViewer({
     marks,
     labels,
     trackLabels,
+    trackLabelHitBoxes,
     linkLabels,
     hitBoxes,
     trackHitBoxes,
@@ -417,6 +438,12 @@ export function hitTest(layout, x, y) {
     const box = layout.hitBoxes[index];
     if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) {
       return { event: box.event, track: box.track, box };
+    }
+  }
+  for (let index = layout.trackLabelHitBoxes.length - 1; index >= 0; index -= 1) {
+    const box = layout.trackLabelHitBoxes[index];
+    if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) {
+      return { track: box.track, label: true, box };
     }
   }
   for (let index = layout.linkHitBoxes.length - 1; index >= 0; index -= 1) {

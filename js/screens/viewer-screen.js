@@ -79,7 +79,10 @@ function detailsFor(event) {
         class: "btn btn-quiet",
         type: "button",
         text: "Close",
-        onclick: (click) => click.target.closest(".viewer-details").hidden = true,
+        onclick: (click) => {
+          const panel = click.target.closest(".viewer-popover, .viewer-details");
+          if (panel) panel.hidden = true;
+        },
       }),
     ),
     el("p", {
@@ -117,7 +120,10 @@ function detailsForTrack(track, prepared) {
         class: "btn btn-quiet",
         type: "button",
         text: "Close",
-        onclick: (click) => click.target.closest(".viewer-details").hidden = true,
+        onclick: (click) => {
+          const panel = click.target.closest(".viewer-popover, .viewer-details");
+          if (panel) panel.hidden = true;
+        },
       }),
     ),
     el("p", {
@@ -158,7 +164,10 @@ function detailsForLink(link) {
         class: "btn btn-quiet",
         type: "button",
         text: "Close",
-        onclick: (click) => click.target.closest(".viewer-details").hidden = true,
+        onclick: (click) => {
+          const panel = click.target.closest(".viewer-popover, .viewer-details");
+          if (panel) panel.hidden = true;
+        },
       }),
     ),
     el("p", {
@@ -173,7 +182,7 @@ function detailsForLink(link) {
 export function mountViewer(data, timelineId, root, options = {}) {
   const prepared = prepareTimeline(data);
   const dataBounds = prepared.bounds;
-  const pad = Math.max(0.5, (dataBounds[1] - dataBounds[0]) * 0.06);
+  const pad = Math.max(0.5, (dataBounds[1] - dataBounds[0]) * 0.15);
   const viewBounds = [dataBounds[0] - pad, dataBounds[1] + pad];
   const embedded = Boolean(options.embedded);
   const eventByKey = new Map(prepared.events.map((event) => [event.key, event]));
@@ -260,6 +269,12 @@ export function mountViewer(data, timelineId, root, options = {}) {
     minimap,
   );
   const details = el("div", { class: "viewer-details", hidden: true });
+  const popover = el("div", {
+    class: "viewer-popover",
+    role: "dialog",
+    "aria-label": "Timeline details",
+    hidden: true,
+  });
   const tablePanel = el("div", { class: "viewer-table", hidden: true });
   const trays = el("div", { class: "viewer-trays" });
   const ctx = canvas.getContext("2d");
@@ -312,6 +327,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     stage,
     hscroll,
     details,
+    popover,
     trays,
     tablePanel,
   );
@@ -354,6 +370,77 @@ export function mountViewer(data, timelineId, root, options = {}) {
   buildTrays();
 
   const selectedEvent = () => (selectedKey ? eventByKey.get(selectedKey) : null);
+
+  let popoverMode = null;
+
+  function hidePopover() {
+    popoverMode = null;
+    if (!popover.hidden) popover.hidden = true;
+  }
+
+  function positionPopover() {
+    if (!popoverMode || !currentLayout || popover.hidden) return;
+    const stageRect = stage.getBoundingClientRect();
+    let anchorX;
+    let anchorY;
+    let belowY;
+    if (popoverMode.type === "event") {
+      const mark = currentLayout.marks.find(
+        (item) => item.event && item.event.key === popoverMode.event.key,
+      );
+      if (!mark) return;
+      anchorX = stageRect.left + mark.x;
+      anchorY = stageRect.top + mark.y - 8;
+      belowY = stageRect.top + mark.y + 18;
+    } else if (popoverMode.type === "track") {
+      const track = popoverMode.track;
+      const label =
+        popoverMode.labelHint &&
+        popoverMode.labelHint.track &&
+        popoverMode.labelHint.track.id === track.id
+          ? popoverMode.labelHint
+          : currentLayout.trackLabels.find((item) => item.track.id === track.id);
+      if (label) {
+        anchorX = stageRect.left + label.x + label.width / 2;
+        anchorY = stageRect.top + label.y - 12;
+        belowY = stageRect.top + label.y + 18;
+      } else {
+        const box = currentLayout.trackHitBoxes.find(
+          (item) => item.track.id === track.id,
+        );
+        if (!box) return;
+        anchorX = stageRect.left + box.x + box.w / 2;
+        anchorY = stageRect.top + box.y + 2;
+        belowY = stageRect.top + box.y + 24;
+      }
+    } else {
+      return;
+    }
+    const rect = popover.getBoundingClientRect();
+    const left = Math.max(
+      8,
+      Math.min(window.innerWidth - rect.width - 8, anchorX - rect.width / 2),
+    );
+    let top = anchorY - rect.height - 10;
+    if (top < 8) top = belowY;
+    top = Math.max(8, Math.min(window.innerHeight - rect.height - 8, top));
+    popover.style.left = `${left}px`;
+    popover.style.top = `${top}px`;
+  }
+
+  function showEventPopover(event) {
+    popoverMode = { type: "event", event };
+    popover.replaceChildren(detailsFor(event));
+    popover.hidden = false;
+    positionPopover();
+  }
+
+  function showTrackPopover(track, labelHint = null) {
+    popoverMode = { type: "track", track, labelHint };
+    popover.replaceChildren(detailsForTrack(track, prepared));
+    popover.hidden = false;
+    positionPopover();
+  }
 
   function updateStatus(layout) {
     const parts = [visibleSpanLabel(view)];
@@ -459,7 +546,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
       canvas.height = Math.round(height * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const laneHeight = width < 640 ? 40 : 44;
+    const laneHeight = width < 640 ? 48 : 56;
     const layout = layoutViewer({
       prepared,
       view,
@@ -467,6 +554,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
       height,
       axisHeight: AXIS_HEIGHT,
       laneHeight,
+      topPadding: width < 640 ? 16 : 24,
       scrollTop: scroller.scrollTop,
       selectedKey,
       selectedTrackKey,
@@ -499,6 +587,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     drawMinimap();
     syncHScroll();
     updateStatus(layout);
+    positionPopover();
   }
 
   function scheduleRedraw() {
@@ -525,25 +614,21 @@ export function mountViewer(data, timelineId, root, options = {}) {
       }
     }
     clear(details);
-    details.append(detailsFor(event));
-    details.hidden = false;
+    details.hidden = true;
     redraw();
+    showEventPopover(event);
   }
 
-  function selectTrack(track) {
+  function selectTrack(track, { labelHint = null } = {}) {
     if (!track) return;
     const collapse = selectedTrackKey === track.id;
     selectedTrackKey = collapse ? null : track.id;
     selectedKey = null;
     selectedLinkKey = null;
     clear(details);
-    if (!collapse) {
-      details.append(detailsForTrack(track, prepared));
-      details.hidden = false;
-    } else {
-      details.hidden = true;
-    }
+    details.hidden = true;
     redraw();
+    if (!collapse) showTrackPopover(track, labelHint);
   }
 
   function selectLink(link) {
@@ -551,6 +636,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     selectedLinkKey = link.key;
     selectedKey = null;
     selectedTrackKey = null;
+    hidePopover();
     clear(details);
     details.append(detailsForLink(link));
     details.hidden = false;
@@ -563,8 +649,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     selectedKey = null;
     selectedLinkKey = null;
     clear(details);
-    details.append(detailsForTrack(track, prepared));
-    details.hidden = false;
+    details.hidden = true;
     const range = prepared.trackSpan(track);
     if (range) {
       const size = Math.max(12, range[1] - range[0]);
@@ -576,6 +661,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
       );
     }
     redraw();
+    showTrackPopover(track);
   }
 
   function renderResults() {
@@ -847,6 +933,8 @@ export function mountViewer(data, timelineId, root, options = {}) {
       selectLink(hit.link);
     } else if (hit && hit.track) {
       selectTrack(hit.track);
+    } else {
+      hidePopover();
     }
   };
   scroller.addEventListener("pointerup", endPointer);
@@ -966,6 +1054,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
         selectedTrackKey = null;
         selectedLinkKey = null;
         details.hidden = true;
+        hidePopover();
         renderResults();
         scheduleRedraw();
         break;
@@ -978,6 +1067,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     }
   });
 
+  window.addEventListener("scroll", hidePopover, { passive: true });
   const observer = new ResizeObserver(() => scheduleRedraw());
   observer.observe(stage);
   const scheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -992,6 +1082,7 @@ export function mountViewer(data, timelineId, root, options = {}) {
     scheme.removeEventListener?.("change", scheduleRedraw);
     window.removeEventListener("pointerup", endPointer);
     window.removeEventListener("pointercancel", endPointer);
+    window.removeEventListener("scroll", hidePopover);
     if (raf) window.cancelAnimationFrame(raf);
     raf = 0;
   };

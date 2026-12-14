@@ -259,7 +259,7 @@ export function drawViewer(ctx, {
     ctx.font = label.selected || label.search
       ? "700 11px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
       : "600 11px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
-    const text = truncate(ctx, label.text, 220);
+    const text = truncate(ctx, label.text, Math.max(20, label.width - 4));
     const measured = ctx.measureText(text).width;
     ctx.save();
     ctx.globalAlpha = 0.9;

@@ -41,7 +41,9 @@ Working now:
   highlighted matches, event details, reference links, undated and outside-range
   trays, and a **List view** table.
 - Durable JSON storage under `~/.local/state/stairline`, including every LLM
-  call's model, parameters, prompt, raw output, timings, tokens and cost.
+  call's model, parameters, prompt, raw output, timings, tokens and cost. The
+  metadata screen shows elapsed time, tokens and cost in each call's collapsed
+  header, with an all-calls totals line above the list.
 - A settings screen for the gather/create models, effort, temperature, token
   limits, timeouts, size limits, prompt overrides and theme.
 - A demo mode that uses a fixed model, a temporary state directory and no key:
@@ -65,7 +67,7 @@ Known gaps:
 
 ```sh
 ./install.sh
-export OPENROUTER_API_KEY=...
+export STAIRLINE_OPENROUTER_API_KEY=...
 stairline
 ```
 
@@ -87,7 +89,8 @@ Useful environment variables:
 
 | Variable | Meaning |
 | --- | --- |
-| `OPENROUTER_API_KEY` | The key. Read from the environment (or an ignored `.env`); never stored by the app. |
+| `STAIRLINE_OPENROUTER_API_KEY` | The preferred key variable. Read from the environment (or an ignored `.env`); never stored by the app. |
+| `OPENROUTER_API_KEY` | Older name, still accepted as a fallback when the preferred variable is unset or empty. |
 | `STAIRLINE_PORT` | Port, default `47832`. |
 | `STAIRLINE_HOST` | Bind address, default `127.0.0.1`. |
 | `STAIRLINE_NO_BROWSER=1` | Do not open a browser. |
@@ -98,7 +101,7 @@ Useful environment variables:
 The first run creates `~/.config/stairline/settings.json` and the state
 directory. It is seeded with a recommended gather model and create model; open
 **Settings** to change them. Creation is still blocked until
-`OPENROUTER_API_KEY` is present.
+`STAIRLINE_OPENROUTER_API_KEY` (or the fallback `OPENROUTER_API_KEY`) is present.
 
 ### Choosing models
 
@@ -171,16 +174,17 @@ Open a timeline from the list to see its canvas.
   the confirmed timebounds are listed in trays below the canvas, never clamped
   onto the axis.
 - Tracks are packed into rows: when one lifespan ends, another can begin in the
-  same row. Each track's name sits at the start of its own line, so the canvas
-  has no permanent left-hand track list and uses the full width.
-- Click a track's line or name to highlight it and expand its row. Every event on
-  that track gets a label above or below the line, with an angled leader line
-  back to the event; click it again or press Escape to collapse.
+  same row. Each track's name sits immediately to the left of its own line, so
+  the canvas has no permanent left-hand track list and uses the full width.
+- Click a track's name to open its details in a popover above the name. The row
+  expands so every event on that track gets a label above or below the line,
+  with an angled leader line back to the event; click the name again or press
+  Escape to collapse.
 - Merge and split links appear as directional connectors between tracks; click
   one for its date, description, source and the two tracks involved. The List
   view also has a **Merge / split relationships** table.
-- Click an event for its date, certainty, description, reference link (or
-  **No reference**) and importance.
+- Click an event to open a popover over the event with its date, certainty,
+  description, reference link (or **No reference**) and importance.
 - **List view** is the accessible, text-only table of events, with a reference
   column. It is the same data as the canvas, not a second source.
 
@@ -215,7 +219,7 @@ To measure a real model before choosing one, run the same gather and create
 code path with the key in the environment:
 
 ```sh
-OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
+STAIRLINE_OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
   --gather-model vendor/model --create-model vendor/model --effort low
 ```
 

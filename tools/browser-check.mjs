@@ -325,29 +325,39 @@ async function main() {
     await page.screenshot("viewer-scrolled");
     await page.evaluate(`[...document.querySelectorAll('.viewer-preset')].find((b) => b.textContent === 'Fit').click()`);
     await sleep(120);
-    const trackPoint = await page.evaluate(`(() => {
-      const stage = document.querySelector('.viewer-stage').getBoundingClientRect();
-      return { x: stage.x + stage.width * 0.16, y: stage.y + 58 };
-    })()`);
-    await page.send("Input.dispatchMouseEvent", {
-      type: "mousePressed",
-      x: trackPoint.x,
-      y: trackPoint.y,
-      button: "left",
-      clickCount: 1,
-    });
-    await page.send("Input.dispatchMouseEvent", {
-      type: "mouseReleased",
-      x: trackPoint.x,
-      y: trackPoint.y,
-      button: "left",
-      clickCount: 1,
-    });
-    await sleep(250);
+    const clickPoint = async (dx, dy) => {
+      const point = await page.evaluate(`(() => {
+        const stage = document.querySelector('.viewer-stage').getBoundingClientRect();
+        return { x: stage.x + ${dx}, y: stage.y + ${dy} };
+      })()`);
+      await page.send("Input.dispatchMouseEvent", {
+        type: "mousePressed",
+        x: point.x,
+        y: point.y,
+        button: "left",
+        clickCount: 1,
+      });
+      await page.send("Input.dispatchMouseEvent", {
+        type: "mouseReleased",
+        x: point.x,
+        y: point.y,
+        button: "left",
+        clickCount: 1,
+      });
+      await sleep(250);
+    };
+    await clickPoint(163, 90);
     assert.equal(
-      await page.evaluate("document.querySelector('.viewer-details h2')?.textContent"),
-      "Johann Sebastian Bach",
-      "clicking a track selects and expands it",
+      await page.evaluate("document.querySelector('.viewer-popover h2')?.textContent"),
+      "Born in Eisenach",
+      "clicking an event opens a popover over it",
+    );
+    await page.screenshot("viewer-event-popover");
+    await clickPoint(600, 154);
+    assert.equal(
+      await page.evaluate("document.querySelector('.viewer-popover h2')?.textContent"),
+      "Wolfgang Amadeus Mozart",
+      "clicking a track name opens a popover above it",
     );
     await page.screenshot("viewer-track-selected");
     await page.send("Emulation.setEmulatedMedia", {
@@ -371,9 +381,13 @@ async function main() {
       "each call has an explicit expansion chevron",
     );
     assert.match(
-      await page.evaluate("document.querySelector('.metadata-summary').textContent"),
-      /elapsed/,
-      "the metadata summary shows elapsed time",
+      await page.evaluate("document.querySelector('.llm-totals').textContent"),
+      /elapsed .* tokens .* cost/,
+      "the totals line shows elapsed time, tokens and cost",
+    );
+    assert.ok(
+      (await page.evaluate("document.querySelectorAll('.llm-call .call-usage').length")) >= 2,
+      "each collapsed header shows tokens and cost",
     );
     assert.match(
       await page.evaluate("document.querySelector('.metadata-screen').textContent"),

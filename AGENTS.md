@@ -59,7 +59,7 @@ stairline --demo             # fixed demo model/data; no key, no network, temp s
 .venv/bin/pytest -q          # backend tests; no real API calls
 node --test test/*.test.js   # pure frontend tests and source checks
 node tools/browser-check.mjs # headless Chrome demo walkthrough; needs Chrome
-OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
+STAIRLINE_OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
   --gather-model <slug> --create-model <slug>   # one real, measured run; never in tests
 .venv/bin/python tools/openrouter-models.py  # refresh docs/OPENROUTER_MODELS.md
 ./tools/make-icons.sh        # regenerate icons/*.png from icons/icon.svg
@@ -67,7 +67,7 @@ OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
 
 `STAIRLINE_PORT`, `STAIRLINE_HOST`, `STAIRLINE_CONFIG_DIR` and
 `STAIRLINE_STATE_DIR` override the defaults. The OpenRouter key is
-`OPENROUTER_API_KEY` in the environment (or an ignored `.env`).
+`STAIRLINE_OPENROUTER_API_KEY` in the environment (or an ignored `.env`); `OPENROUTER_API_KEY` is accepted as a fallback.
 
 ## Layout
 
@@ -93,7 +93,7 @@ OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
 | `prompts.py` | Gather/create system prompts and the shared plain-English style guide. |
 | `demo.py` | The fixed demo timeline and fake LLM used by `stairline --demo`. |
 | `settings.example.json` | Settings template with the recommended model slugs and no key. |
-| `.env.example` | `OPENROUTER_API_KEY` placeholder only. |
+| `.env.example` | `STAIRLINE_OPENROUTER_API_KEY` placeholder and the fallback note. |
 | `index.html`, `app.js`, `styles.css` | The shell, hash router and design-system tokens. |
 | `js/` | ES modules: API, router, UI helpers, theme, screens, historical dates and the pure viewer modules. No build step. |
 | `js/date-model.js`, `js/timeline-model.js` | Pure historical-date and timeline-normalisation/search helpers. |
@@ -326,7 +326,7 @@ Versions are pinned in `requirements.txt` and `requirements-dev.txt`.
   per phase in Settings. The shipped defaults are the recommended gather and
   create models in `docs/OPENROUTER_MODELS.md`; Settings offers the recommended
   list, the full catalogue and a free-text slug for a model added later.
-  Creation is blocked until `OPENROUTER_API_KEY` is present, except in demo mode,
+  Creation is blocked until `STAIRLINE_OPENROUTER_API_KEY` (or `OPENROUTER_API_KEY`) is present, except in demo mode,
   which never calls the network.
 - **Best Practices**:
   - Ask for **structured JSON** and validate it against a schema. A prose reply

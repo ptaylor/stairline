@@ -48,6 +48,58 @@ function formatDuration(value) {
   return `${minutes}m ${rest}s`;
 }
 
+function finiteNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function callTokens(usage) {
+  const total = finiteNumber(usage && usage.total_tokens);
+  if (total !== null) return total;
+  const prompt = finiteNumber(usage && usage.prompt_tokens);
+  const completion = finiteNumber(usage && usage.completion_tokens);
+  if (prompt !== null || completion !== null) return (prompt || 0) + (completion || 0);
+  return null;
+}
+
+function formatTokens(value) {
+  return Math.round(value).toLocaleString("en-US");
+}
+
+function formatCost(value) {
+  if (value === null || value === undefined) return "";
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) return "";
+  if (number === 0) return "$0";
+  const digits = number >= 1 ? 2 : number >= 0.01 ? 4 : 6;
+  return `$${number.toFixed(digits)}`;
+}
+
+function usageTotals(calls) {
+  let tokens = 0;
+  let cost = 0;
+  let sawTokens = false;
+  let sawCost = false;
+  for (const call of calls) {
+    const usage = call && call.usage;
+    const callTokenCount = callTokens(usage);
+    if (callTokenCount !== null) {
+      tokens += callTokenCount;
+      sawTokens = true;
+    }
+    const callCost = finiteNumber(usage && usage.cost);
+    if (callCost !== null) {
+      cost += callCost;
+      sawCost = true;
+    }
+  }
+  return {
+    tokens: sawTokens ? tokens : null,
+    cost: sawCost ? cost : null,
+  };
+}
+
 function callsElapsed(calls) {
   const starts = calls
     .map((call) => Date.parse(call.started_at))
@@ -74,6 +126,15 @@ function callDetails(call, index) {
     call.duration_seconds !== undefined && call.duration_seconds !== null
       ? formatDuration(call.duration_seconds)
       : "";
+  const request = call.request || {};
+  const response = call.response || {};
+  const usage = call.usage || {};
+  const tokens = callTokens(usage);
+  const cost = finiteNumber(usage.cost);
+  const usageSummary = [
+    tokens !== null ? `${formatTokens(tokens)} tokens` : "tokens —",
+    cost !== null ? formatCost(cost) : "cost —",
+  ].join(" · ");
 
   const summary = el(
     "summary",
@@ -83,12 +144,10 @@ function callDetails(call, index) {
     el("span", { class: "call-model", text: model }),
     el("span", { class: `call-status ${status}`, text: status }),
     duration ? el("span", { class: "call-duration", text: `elapsed ${duration}` }) : null,
+    el("span", { class: "call-usage", text: usageSummary }),
   );
 
   const body = el("div", { class: "call-body" });
-  const request = call.request || {};
-  const response = call.response || {};
-  const usage = call.usage || {};
 
   body.append(
     kv([
@@ -143,7 +202,7 @@ function callDetails(call, index) {
     ["Reasoning tokens", usage.reasoning_tokens],
     ["Cached tokens", usage.cached_tokens],
     ["Total tokens", usage.total_tokens],
-    ["Cost", usage.cost !== undefined && usage.cost !== null ? `$${usage.cost}` : ""],
+    ["Cost", cost !== null ? formatCost(cost) : ""],
   ];
   if (usageRows.some(([, value]) => value !== null && value !== undefined && value !== "")) {
     body.append(el("h3", { text: "Usage" }), kv(usageRows));
@@ -172,6 +231,12 @@ function metadataScreen(data, timelineId) {
   const llm = data.llm || {};
   const calls = Array.isArray(llm.calls) ? llm.calls : [];
   const elapsed = callsElapsed(calls);
+  const totals = usageTotals(calls);
+  const totalsText = [
+    `elapsed ${elapsed || "—"}`,
+    `tokens ${totals.tokens !== null ? formatTokens(totals.tokens) : "—"}`,
+    `cost ${totals.cost !== null ? formatCost(totals.cost) : "—"}`,
+  ].join(" · ");
 
   return el(
     "section",
@@ -198,11 +263,13 @@ function metadataScreen(data, timelineId) {
       { class: "metadata-summary" },
       el("span", { text: formatBounds(meta.bounds) }),
       el("span", { text: formatCounts(meta.counts) }),
-      elapsed ? el("span", { text: `elapsed ${elapsed}` }) : null,
       el("span", { text: `created ${formatTimestamp(meta.created_at)}` }),
       el("span", { text: `updated ${formatTimestamp(meta.updated_at)}` }),
     ),
     el("h2", { text: "LLM calls" }),
+    calls.length
+      ? el("p", { class: "llm-totals", text: `All LLM calls · ${totalsText}` })
+      : null,
     calls.length
       ? el(
           "div",
