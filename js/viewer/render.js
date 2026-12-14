@@ -115,15 +115,16 @@ export function drawViewer(ctx, {
     if (mark.type !== "track-span") continue;
     const color = trackColor(colors, mark.color);
     ctx.save();
-    ctx.globalAlpha = 0.24;
+    ctx.globalAlpha = mark.inferred ? 0.12 : 0.24;
     ctx.fillStyle = color;
     roundedRect(ctx, mark.x1, mark.y - 4, Math.max(2, mark.x2 - mark.x1), 8, 4);
     ctx.fill();
     ctx.restore();
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.globalAlpha = 0.9;
+    ctx.globalAlpha = mark.inferred ? 0.75 : 0.9;
     ctx.lineWidth = mark.selected ? 5 : mark.search ? 4 : 3;
+    if (mark.inferred) ctx.setLineDash([5, 4]);
     ctx.beginPath();
     ctx.moveTo(mark.x1, mark.y + 0.5);
     ctx.lineTo(Math.max(mark.x1 + 2, mark.x2), mark.y + 0.5);

@@ -72,6 +72,18 @@ export function prepareTimeline(data) {
   }
   allEvents.sort((a, b) => a.sortStart - b.sortStart);
 
+  const eventExtentByTrack = new Map();
+  for (const [trackId, list] of eventsByTrack) {
+    let first = null;
+    let last = null;
+    for (const event of list) {
+      if (!event.range) continue;
+      first = first === null ? event.range[0] : Math.min(first, event.range[0]);
+      last = last === null ? event.range[1] : Math.max(last, event.range[1]);
+    }
+    if (first !== null && last !== null) eventExtentByTrack.set(trackId, [first, last]);
+  }
+
   const links = [];
   const linksByTrack = new Map(tracks.map((track) => [track.id, []]));
   for (const raw of content.links || []) {
@@ -105,11 +117,19 @@ export function prepareTimeline(data) {
     outside: allEvents.filter((event) => !event.undated && event.outside),
     bounds,
     trackSpan: (track) => {
-      if (!track.start) return null;
+      if (!track.start) {
+        // A theme without a lifespan still deserves a visible line between
+        // its first and last dated event. The caller marks it as inferred.
+        return eventExtentByTrack.get(track.id) || null;
+      }
       const start = dateRange(track.start);
       if (!start) return null;
       const end = track.end ? dateRange(track.end) : null;
-      return end ? [start[0], Math.max(end[1], start[0])] : [start[0], start[1]];
+      // No end means the subject is ongoing: draw it to the end of the
+      // timeline (the present in a well-bounded brief), never a lone point.
+      return end
+        ? [start[0], Math.max(end[1], start[0])]
+        : [start[0], Math.max(start[1], bounds[1])];
     },
   };
 }

@@ -164,6 +164,7 @@ export function layoutViewer({
           color: track.color,
           selected: isTrackSelected,
           search: isTrackSearch,
+          inferred: !track.start,
         });
       }
     }

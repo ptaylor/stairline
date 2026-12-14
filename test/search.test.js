@@ -66,6 +66,18 @@ test("search matches titles, descriptions, track names and accents", () => {
   assert.deepEqual(searchEvents(prepared, "nothing"), []);
 });
 
+test("ongoing and theme tracks still get a visible span", () => {
+  const prepared = prepareTimeline(sampleData());
+  const inferred = prepared.trackSpan(prepared.tracks[0]);
+  assert.deepEqual(inferred, [1700, 1728]);
+  const data = sampleData();
+  data.content.tracks[0].start = { year: 1700, precision: "year" };
+  const ongoing = prepareTimeline(data);
+  const span = ongoing.trackSpan(ongoing.tracks[0]);
+  assert.equal(span[0], 1700);
+  assert.ok(span[1] >= 1801);
+});
+
 test("prepareTimeline indexes merge and split links with both endpoints", () => {
   const data = sampleData();
   data.content.links = [

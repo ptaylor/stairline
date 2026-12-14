@@ -110,8 +110,11 @@ Rules:
   message with certainty "approximate" and do not invent a death. If a date is
   uncertain, use an approximate year or a decade/century rather than omitting
   it. A timeline of people without lifespan lines is incomplete.
-- For a war, institution, movement or other dated subject, use its start and end
-  when they are meaningful. A theme with no meaningful lifespan may omit them.
+- For a company, network, institution, movement or war, set start when it
+  began. Leave end unset while it still exists (the line runs to the present)
+  and set end when it ends, is acquired or splits. An ongoing company does not
+  need an invented end date; an ended one should have its real end. A pure
+  theme with no meaningful lifespan may omit both.
 - Events may be points or spans. Include the works that made a person known, not
   only their first work. Aim for three to six events on a notable person's line
   and **six to twelve for a defining figure**. Do not return two events for a
