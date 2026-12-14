@@ -71,15 +71,17 @@ if [ "$demo" = "1" ]; then
 fi
 
 # A local .env is a convenience; an already-exported key always wins.
-if [ -z "${OPENROUTER_API_KEY:-}" ] && [ -f "$repo/.env" ]; then
+# STAIRLINE_OPENROUTER_API_KEY is preferred; OPENROUTER_API_KEY is accepted too.
+if [ -z "${STAIRLINE_OPENROUTER_API_KEY:-}" ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ -f "$repo/.env" ]; then
   set -a
   # shellcheck disable=SC1091
   . "$repo/.env"
   set +a
 fi
-if [ -z "${OPENROUTER_API_KEY:-}" ] && [ "$demo" = "0" ]; then
-  echo "stairline: OPENROUTER_API_KEY is not set; the app starts, but creation needs it." >&2
-  echo "  export OPENROUTER_API_KEY=...   (or put it in $repo/.env)" >&2
+if [ -z "${STAIRLINE_OPENROUTER_API_KEY:-}" ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ "$demo" = "0" ]; then
+  echo "stairline: no OpenRouter key is set; the app starts, but creation needs it." >&2
+  echo "  export STAIRLINE_OPENROUTER_API_KEY=...   (or put it in $repo/.env)" >&2
+  echo "  OPENROUTER_API_KEY is also accepted." >&2
 fi
 
 config_dir=${STAIRLINE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/stairline}

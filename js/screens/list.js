@@ -57,7 +57,7 @@ function setupBanner() {
   let message;
   if (!health.key_configured) {
     message =
-      "OPENROUTER_API_KEY is not set. Set it in the shell, then open Settings.";
+      "No OpenRouter key is set. Set STAIRLINE_OPENROUTER_API_KEY in the shell, then open Settings.";
   } else if (!health.gather_model || !health.create_model) {
     message =
       "Set a gather model and a create model in Settings before making a timeline.";

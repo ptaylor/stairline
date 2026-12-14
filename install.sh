@@ -41,7 +41,8 @@ echo "settings: $config_dir/settings.json"
 echo "state:    $state_dir"
 echo
 echo "Set the OpenRouter key in your shell (or in $repo/.env):"
-echo "  export OPENROUTER_API_KEY=..."
+echo "  export STAIRLINE_OPENROUTER_API_KEY=..."
+echo "  (OPENROUTER_API_KEY is also accepted)"
 echo "Then run:  stairline"
 
 case ":$PATH:" in

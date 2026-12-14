@@ -386,7 +386,7 @@ def recommend_section(models: list[dict[str, Any]], count: int) -> list[str]:
         "Run one measured generation before settling on a model:",
         "",
         "```sh",
-        "OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \\",
+        "STAIRLINE_OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \\",
         '  --gather-model anthropic/claude-haiku-5.5 \\',
         '  --create-model openai/gpt-6.2-sol --effort medium',
         "```",

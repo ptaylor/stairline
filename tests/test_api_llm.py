@@ -208,6 +208,7 @@ def test_full_gather_generate_review_and_save(api):
 
 
 def test_gather_requires_a_key(monkeypatch):
+    monkeypatch.delenv("STAIRLINE_OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     with TestClient(server.app) as client:
         response = client.post(
@@ -215,4 +216,4 @@ def test_gather_requires_a_key(monkeypatch):
             json={"name": "A timeline", "description": "A description."},
         )
     assert response.status_code == 503
-    assert response.json()["error"]["message"].startswith("OPENROUTER_API_KEY")
+    assert "STAIRLINE_OPENROUTER_API_KEY" in response.json()["error"]["message"]

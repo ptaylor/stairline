@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One real OpenRouter run, for measuring a model before choosing it.
 
-    OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
+    STAIRLINE_OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
       --gather-model vendor/model --create-model vendor/model \
       --effort low --subject "Classical Music Composers" \
       --description "Bach, Mozart and Beethoven." --start 1685 --end 1830
@@ -22,6 +22,7 @@ import time
 
 import httpx
 
+import config
 from llm import LLMClient, create_timeline, gather_turn, sum_usage
 from models import Bounds, Settings
 from prompts import resolve_prompts
@@ -105,11 +106,11 @@ def main() -> int:
     parser.add_argument("--end", type=int, default=1830, help="End year")
     parser.add_argument("--max-tokens", type=int, default=12000)
     args = parser.parse_args()
-    import os
-
-    args.key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    args.key = config.api_key()
     if not args.key:
-        parser.error("OPENROUTER_API_KEY is not set")
+        parser.error(
+            "STAIRLINE_OPENROUTER_API_KEY is not set (OPENROUTER_API_KEY is also accepted)"
+        )
     return asyncio.run(run(args))
 
 

@@ -288,13 +288,13 @@ function statusCard(data) {
     );
   }
   const key = data.key_configured
-    ? "OPENROUTER_API_KEY is set."
-    : "OPENROUTER_API_KEY is not set. Set it in the shell or in .env; the app never stores it.";
+    ? "An OpenRouter key is set (STAIRLINE_OPENROUTER_API_KEY or OPENROUTER_API_KEY)."
+    : "STAIRLINE_OPENROUTER_API_KEY is not set. Set it in the shell or in .env; OPENROUTER_API_KEY is also accepted. The app never stores it.";
   const configured = data.configured
     ? "Ready to create timelines."
     : data.key_configured
       ? "Set both model slugs before creating a timeline."
-      : "Set OPENROUTER_API_KEY before creating a timeline. The recommended models are already selected.";
+      : "Set STAIRLINE_OPENROUTER_API_KEY (or OPENROUTER_API_KEY) before creating a timeline. The recommended models are already selected.";
   return el(
     "div",
     { class: `status-card ${data.configured ? "ok" : "warn"}` },
@@ -302,7 +302,7 @@ function statusCard(data) {
     el("p", { text: configured }),
     data.key_configured
       ? null
-      : el("code", { class: "inline-code", text: "export OPENROUTER_API_KEY=..." }),
+      : el("code", { class: "inline-code", text: "export STAIRLINE_OPENROUTER_API_KEY=..." }),
   );
 }
 

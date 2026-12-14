@@ -85,8 +85,12 @@ def test_empty_legacy_models_are_filled_with_defaults():
     assert settings.create.model == DEFAULT_CREATE_MODEL
 
 
-def test_api_key_is_environment_only(monkeypatch):
+def test_api_key_prefers_stairline_name_and_keeps_fallback(monkeypatch):
     assert config.api_key() == ""
-    monkeypatch.setenv("OPENROUTER_API_KEY", "  abc  ")
-    assert config.api_key() == "abc"
+    monkeypatch.setenv("OPENROUTER_API_KEY", "  fallback  ")
+    assert config.api_key() == "fallback"
+    monkeypatch.setenv("STAIRLINE_OPENROUTER_API_KEY", "  preferred  ")
+    assert config.api_key() == "preferred"
+    monkeypatch.setenv("STAIRLINE_OPENROUTER_API_KEY", "   ")
+    assert config.api_key() == "fallback"
     assert config.key_configured() is True

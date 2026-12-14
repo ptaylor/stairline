@@ -3,7 +3,9 @@
 State lives under ``XDG_STATE_HOME/stairline`` (default
 ``~/.local/state/stairline``); settings live under
 ``XDG_CONFIG_HOME/stairline`` (default ``~/.config/stairline``). The OpenRouter
-key is never one of these files: it is read only from ``OPENROUTER_API_KEY``.
+key is never one of these files: it is read only from the environment, preferring
+``STAIRLINE_OPENROUTER_API_KEY`` and accepting ``OPENROUTER_API_KEY`` as the
+fallback.
 """
 
 from __future__ import annotations
@@ -20,6 +22,9 @@ from model_catalogue import DEFAULT_CREATE_MODEL, DEFAULT_GATHER_MODEL
 log = logging.getLogger("stairline.config")
 
 APP_NAME = "stairline"
+PREFERRED_API_KEY_ENV = "STAIRLINE_OPENROUTER_API_KEY"
+FALLBACK_API_KEY_ENV = "OPENROUTER_API_KEY"
+API_KEY_ENV_NAMES = (PREFERRED_API_KEY_ENV, FALLBACK_API_KEY_ENV)
 
 
 def _xdg(env_name: str, fallback: str) -> Path:
@@ -55,7 +60,16 @@ def ensure_dirs() -> None:
 
 
 def api_key() -> str:
-    return os.environ.get("OPENROUTER_API_KEY", "").strip()
+    """Return the configured key, preferring STAIRLINE_OPENROUTER_API_KEY.
+
+    OPENROUTER_API_KEY remains accepted so existing shells and .env files keep
+    working. An empty preferred variable falls through to the older name.
+    """
+    for name in API_KEY_ENV_NAMES:
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    return ""
 
 
 def demo_mode() -> bool:

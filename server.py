@@ -151,7 +151,7 @@ def _require_llm(settings: Settings, phase: str) -> str:
     if not config.key_configured():
         raise HTTPException(
             status_code=503,
-            detail="OPENROUTER_API_KEY is not set. Set it in the shell or .env, then restart.",
+            detail="Neither STAIRLINE_OPENROUTER_API_KEY nor OPENROUTER_API_KEY is set. Set one in the shell or .env, then restart.",
         )
     model = settings.gather.model if phase == "gather" else settings.create.model
     if not model:

@@ -20,6 +20,7 @@ def isolated_home(tmp_path, monkeypatch):
     """Never read or write the developer's real config, state or key."""
     monkeypatch.setenv("STAIRLINE_CONFIG_DIR", str(tmp_path / "config"))
     monkeypatch.setenv("STAIRLINE_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.delenv("STAIRLINE_OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     yield
 

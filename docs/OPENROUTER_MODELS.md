@@ -6,7 +6,7 @@ recommended pair; Settings can use any other slug, including one added
 after this snapshot.
 
 - Source: <https://openrouter.ai/api/v1/models> (the same list as <https://openrouter.ai/models>)
-- Snapshot: 2026-12-13 · 466 entries
+- Snapshot: 2026-12-14 · 466 entries
 - Prices: USD per one million tokens, base (non-batch) price
 - AA: Artificial Analysis intelligence index, when the API supplies it
 - Refresh: `.venv/bin/python tools/openrouter-models.py` (no key needed)
@@ -109,7 +109,7 @@ Gather is negligible by comparison: a roughly 4,000-token prompt and a
 Run one measured generation before settling on a model:
 
 ```sh
-OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
+STAIRLINE_OPENROUTER_API_KEY=... .venv/bin/python tools/live-check.py \
   --gather-model anthropic/claude-haiku-5.5 \
   --create-model openai/gpt-6.2-sol --effort medium
 ```
@@ -119,7 +119,7 @@ metadata screen records the same fields for every saved call.
 
 ## Full catalogue
 
-The API returned **466 entries** on 2026-12-13. Batch,
+The API returned **466 entries** on 2026-12-14. Batch,
 free and `-latest` alias variants are listed separately after the main
 catalogue. `JSON` means `schema` (structured outputs), `object` (JSON object
 mode only) or `—` (neither). Prices are USD per one million tokens and are the

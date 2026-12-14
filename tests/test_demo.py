@@ -41,6 +41,7 @@ def test_demo_create_flow_without_a_key(monkeypatch, tmp_path):
     monkeypatch.setenv("STAIRLINE_DEMO", "1")
     monkeypatch.setenv("STAIRLINE_CONFIG_DIR", str(tmp_path / "config"))
     monkeypatch.setenv("STAIRLINE_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.delenv("STAIRLINE_OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
 
     with TestClient(server.app) as client:
